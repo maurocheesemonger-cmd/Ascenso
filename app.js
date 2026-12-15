@@ -273,7 +273,7 @@ const FORMS = [
   { name: 'Campeón', desc: 'Un tocado de acero con aletas. Los jefes empiezan a temerte.' },
   { name: 'Paladín', desc: 'Una hoja a la espalda. Has convertido la disciplina en un arma.' },
   { name: 'Ascendido', desc: 'Un aura te rodea y tus ojos brillan. Lo que antes costaba ahora es quien eres.' },
-  { name: 'Leyenda', desc: 'Corona de luz y pelo dorado. Ya no persigues el cambio: lo irradias.' },
+  { name: 'Leyenda', desc: 'Corona de luz y pelo platino. Ya no persigues el cambio: lo irradias.' },
 ];
 const formIndex = lvl => Math.min(FORMS.length - 1, Math.floor(lvl / 5));
 const formMinLvl = i => Math.max(1, i * 5);
@@ -281,13 +281,13 @@ const CLASS_HEX = { cuerpo: '#87a06a', mente: '#6e9e98', disciplina: '#e5a54b', 
 let avatarSeq = 0;
 function avatarSVG(stage, accent = '#e5a54b', extra = '') {
   const id = 'av' + (++avatarSeq);
-  const ink = '#1a1210', st = `stroke="${ink}" stroke-width="3" stroke-linejoin="round"`, ln = `stroke="${ink}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
+  const ink = '#241712', st = `stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"`, ln = `stroke="${ink}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"`;
   const hood = stage >= 2 ? '#3d352e' : '#5c5147', hoodHi = stage >= 2 ? '#5d5248' : '#7d6f61';
   const body = stage >= 2 ? '#2f2924' : '#4b4239', metal = '#6f665b', metalHi = '#9b9184', metalLo = '#4a433b';
   const trim = stage >= 9 ? '#e9c46a' : accent, scarf = stage >= 9 ? '#e9c46a' : '#d8693a', scarfLo = stage >= 9 ? '#b8923f' : '#a84c28';
-  const skin = '#f1caa6', skinSh = '#d79f80', hair = '#2b1f19', hairHi = stage >= 9 ? '#e9c46a' : '#55392b', hairSh = '#170f0c';
+  const skin = '#f3d2b3', skinSh = '#dfa98a', hair = stage >= 9 ? '#f6e3a0' : '#e6bf62', hairHi = '#fff6d6', hairSh = stage >= 9 ? '#c9a64e' : '#a97c32';
   const B = 'M8 142 L13 112 Q20 95 40 91 L80 91 Q100 95 107 112 L112 142 Z';
-  const F = 'M41 48 Q40 72 50 84 Q56 92 60 93 Q64 92 70 84 Q80 72 79 48 Z';
+  const F = 'M42 48 Q41 70 49 82 Q55 91 60 94 Q65 91 71 82 Q79 70 78 48 Z';
   const glow = `filter="url(#${id}g)"`;
   let bg = '', g = '';
   bg += `<rect width="120" height="142" fill="url(#${id}sky)"/>
@@ -299,7 +299,8 @@ function avatarSVG(stage, accent = '#e5a54b', extra = '') {
   if (stage >= 7) g += `<path d="M101 3 L109 9 L49 100 L41 94 Z" fill="${metalHi}" ${st}/><path d="M103 7 L47 95" stroke="#fff" stroke-width="1" opacity=".35"/>
     <path d="M87 19 L111 35" stroke="${ink}" stroke-width="8" stroke-linecap="round"/><path d="M87 19 L111 35" stroke="${trim}" stroke-width="3.5" stroke-linecap="round"/>`;
   // pelo de atrás
-  g += `<path d="M36 68 L25 60 L30 52 L17 44 L30 37 L21 22 L39 25 L40 9 L55 19 L64 4 L71 19 L87 10 L86 27 L101 28 L92 41 L103 50 L90 55 L93 65 L84 66 Z" fill="${hair}" ${st}/><path d="M30 46 L22 44 M88 30 L96 29" stroke="${hairHi}" stroke-width="2" stroke-linecap="round"/>`;
+  g += `<path d="M38 72 Q30 64 30 52 Q22 50 18 42 Q28 41 31 35 Q24 24 32 13 Q38 21 45 20 Q47 7 60 4 Q66 12 71 15 Q81 6 92 10 Q86 19 88 26 Q99 28 102 38 Q93 40 91 46 Q99 55 95 66 Q89 59 84 61 L82 72 Z" fill="url(#${id}hair)" ${st}/>
+    <path d="M30 52 Q36 50 38 44 M91 46 Q86 48 84 54 M45 20 Q50 26 50 32 M71 15 Q70 22 72 28" stroke="${hairSh}" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
   // ---- cuerpo
   g += `<path d="${B}" fill="${body}" ${st}/>`;
   g += `<g clip-path="url(#${id}cb)"><path d="M62 91 L114 91 L114 142 L62 142 Z" fill="#000" opacity=".22"/><path d="M30 120 Q34 130 32 142 M92 118 Q88 130 90 142" stroke="${ink}" stroke-width="1.5" opacity=".45" fill="none"/></g>`;
@@ -321,23 +322,24 @@ function avatarSVG(stage, accent = '#e5a54b', extra = '') {
   // ojos anime
   const eye = (cx, flip) => {
     const k = flip ? -1 : 1, x = v => cx + v * k;
-    return `<path d="M${x(-6)} 63 Q${x(-1)} 59.5 ${x(6)} 61.5 L${x(5.5)} 69 Q${x(0)} 71 ${x(-5.5)} 68.5 Z" fill="#fff"/>
-      <ellipse cx="${x(0.6)}" cy="65.4" rx="3.7" ry="4.8" fill="url(#${id}iris)" ${stage >= 8 ? glow : ''}/>
-      <ellipse cx="${x(0.6)}" cy="66" rx="1.7" ry="2.6" fill="${ink}"/>
-      <circle cx="${x(-0.8)}" cy="63.6" r="1.3" fill="#fff"/><circle cx="${x(2)}" cy="67.8" r=".7" fill="#fff"/>
-      <path d="M${x(-7)} 63.5 Q${x(-1)} 58.5 ${x(7)} 61" stroke="${ink}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-      <path d="M${x(6.5)} 61 L${x(8.5)} 59.8" stroke="${ink}" stroke-width="1.6" stroke-linecap="round"/>
-      <path d="M${x(-4.5)} 69.2 Q${x(0)} 70.6 ${x(5)} 69" stroke="${ink}" stroke-width="1" fill="none" opacity=".7"/>`;
+    return `<path d="M${x(-6.5)} 63.5 Q${x(-1)} 60.5 ${x(6.5)} 62 L${x(5.5)} 68 Q${x(0)} 69.6 ${x(-5)} 67.6 Z" fill="#fbf6f0"/>
+      <ellipse cx="${x(0.4)}" cy="65.2" rx="3.7" ry="4.5" fill="url(#${id}iris)" ${stage >= 8 ? glow : ''}/>
+      <ellipse cx="${x(0.4)}" cy="65.6" rx="1.5" ry="2.3" fill="#120c09"/>
+      <path d="M${x(-6.5)} 63.5 Q${x(-1)} 60.5 ${x(6.5)} 62 L${x(5.5)} 63.6 Q${x(0)} 62.4 ${x(-6)} 64.6 Z" fill="#000" opacity=".18"/>
+      <circle cx="${x(-0.9)}" cy="63.6" r="1.1" fill="#fff"/><circle cx="${x(1.8)}" cy="67.2" r=".55" fill="#fff"/>
+      <path d="M${x(-7.5)} 64 Q${x(-1)} 59.2 ${x(7)} 61.6 L${x(9)} 60.4" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M${x(-4)} 68.6 Q${x(0.5)} 69.8 ${x(5)} 68.2" stroke="${ink}" stroke-width=".8" fill="none" opacity=".55"/>`;
   };
   g += `<g class="av-eyes">${eye(51, false)}${eye(69, true)}</g>`;
-  g += `<path d="M44 55.5 L56 58" ${ln} stroke-width="2.4"/><path d="M76 55.5 L64 58" ${ln} stroke-width="2.4"/>`;
-  g += `<path d="M60.5 71 L59 75.5 L61.5 75.8" stroke="${skinSh}" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M56 81 Q60 82.2 64.5 80.2" stroke="#8a4c3a" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
-  g += `<ellipse cx="47" cy="74" rx="3.2" ry="1.4" fill="#e8907a" opacity=".35"/><ellipse cx="73" cy="74" rx="3.2" ry="1.4" fill="#e8907a" opacity=".25"/>`;
+  g += `<path d="M44 56.5 Q50 56 56 58.3" stroke="${hairSh}" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M76 56.5 Q70 56 64 58.3" stroke="${hairSh}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
+  g += `<path d="M60.5 71 L59 75.5 L61.5 75.8" stroke="${skinSh}" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M56.5 81.5 Q60 82.3 63.5 81" stroke="#9a5a45" stroke-width="1.2" fill="none" stroke-linecap="round"/>`;
+  g += `<ellipse cx="47" cy="74" rx="3" ry="1.2" fill="#e8907a" opacity=".18"/>`;
   if (stage >= 5) g += `<path d="M44 72 L48 75 M76 72 L72 75" stroke="${accent}" stroke-width="1.8" stroke-linecap="round" ${glow}/>`;
   // flequillo y mechones
-  g += `<path d="M38 62 L34 44 Q36 24 60 22 Q84 24 86 44 L82 62 L78 46 L74 56 L70 42 L66 54 L60 38 L55 54 L50 42 L46 56 L42 46 Z" fill="${hair}"/><path d="M34 46 L38 62 L42 46 L46 56 L50 42 L55 54 L60 38 L66 54 L70 42 L74 56 L78 46 L82 62 L86 46" ${st} fill="none"/>`;
-  g += `<path d="M44 30 Q52 23 62 23" stroke="${hairHi}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M48 36 L52 31 M66 30 L71 35" stroke="${hairHi}" stroke-width="2" stroke-linecap="round"/>`;
-  g += `<path d="M80 40 Q84 46 82 60 L78 46 Z" fill="${hairSh}"/>`;
+  g += `<path d="M41 50 Q35 64 39 79 Q42 68 45 58 Z" fill="${hair}" ${ln}/><path d="M79 50 Q85 64 81 79 Q78 68 75 58 Z" fill="${hairSh}" ${ln}/>`;
+  g += `<path d="M36 52 Q33 28 58 21 Q85 21 86 47 Q84 56 82 65 Q80 55 76 50 Q76 58 72 63 Q71 53 66 47 Q66 56 61 61 Q60 49 54 44 Q52 54 46 59 Q48 49 44 45 Q42 55 38 63 Q37 57 36 52 Z" fill="url(#${id}hair)"/><path d="M36 52 Q37 57 38 63 Q42 55 44 45 Q48 49 46 59 Q52 54 54 44 Q60 49 61 61 Q66 56 66 47 Q71 53 72 63 Q76 58 76 50 Q80 55 82 65 Q84 56 86 47" fill="none" ${st}/>`;
+  g += `<path d="M49 27 Q45 36 45 45 M60 25 Q58 34 54 44 M66 26 Q67 36 66 47 M75 30 Q79 39 76 50" stroke="${hairSh}" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
+  g += `<path d="M42 35 Q48 29 55 28 L53 31 Q58 29 62 29 L60 32 Q67 31 73 34" stroke="${hairHi}" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>`;
   // ---- equipo de cabeza
   if (stage >= 2) g += `<path d="M78 58 L88 56 L90 66 L80 68 Z" fill="${metal}" ${ln}/><rect x="84" y="59" width="3" height="4" fill="${accent}" ${glow}/><path d="M80 66 Q76 74 70 76" stroke="${metalLo}" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="69.5" cy="76" r="1.6" fill="${accent}"/>`;
   if (stage >= 6) g += `<path d="M38 34 L24 8 L46 26 Z" fill="${metal}" ${st}/><path d="M36 30 L27 13" stroke="${trim}" stroke-width="1.5"/><path d="M82 34 L96 8 L74 26 Z" fill="${metalLo}" ${st}/>`;
@@ -350,6 +352,7 @@ function avatarSVG(stage, accent = '#e5a54b', extra = '') {
   return `<svg viewBox="0 0 120 142" class="avatar-svg ${extra}" aria-label="Protagonista: ${FORMS[stage].name}"><defs>
     <filter id="${id}g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     <linearGradient id="${id}sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2119"/><stop offset="1" stop-color="#14110d"/></linearGradient>
+    <linearGradient id="${id}hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hair}"/><stop offset=".7" stop-color="${hair}"/><stop offset="1" stop-color="${hairSh}"/></linearGradient>
     <linearGradient id="${id}iris" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14100d"/><stop offset=".45" stop-color="${accent}"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>
     <clipPath id="${id}cf"><path d="${F}"/></clipPath><clipPath id="${id}cb"><path d="${B}"/></clipPath>
     <pattern id="${id}sl" width="4" height="3" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#000" opacity=".12"/></pattern>
