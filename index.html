@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ascenso">
+<title>Ascenso</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app"></div>
+<nav id="tabbar" class="tabbar hidden">
+  <button data-tab="missions" class="active"><span class="ti">◆</span><span>Misiones</span></button>
+  <button data-tab="bosses"><span class="ti">☠</span><span>Jefes</span></button>
+  <button data-tab="progress"><span class="ti">▲</span><span>Progreso</span></button>
+  <button data-tab="system"><span class="ti">⚙</span><span>Sistema</span></button>
+</nav>
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+<script src="app.js"></script>
+</body>
+</html>
