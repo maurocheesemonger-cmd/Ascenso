@@ -265,22 +265,22 @@ function gainXP(amount, attr, pts = 0, silent = false) {
 /* ======================= Protagonista ======================= */
 const FORMS = [
   { name: 'Despertado', desc: 'Acabas de abrir los ojos. Todavía sin color: solo la decisión de empezar.' },
-  { name: 'Iniciado', desc: 'El color vuelve a tu mundo. Ya no te rindes el primer día.' },
+  { name: 'Iniciado', desc: 'Chaqueta abierta y el color de vuelta. Ya no te rindes el primer día.' },
   { name: 'Rastreador', desc: 'Equipo de cazador y auricular conectado: empiezas a ver tus patrones.' },
-  { name: 'Cazador', desc: 'Saltan las primeras chispas. Sales a cazar a diario.' },
+  { name: 'Cazador', desc: 'Chaleco táctico y primeras chispas. Sales a cazar a diario.' },
   { name: 'Veterano', desc: 'Armadura táctica con circuitos encendidos. Las misiones ya no te asustan.' },
-  { name: 'Élite', desc: 'Tu energía recorre la armadura y el entorno.' },
+  { name: 'Élite', desc: 'Primera espada y armadura con circuitos. Tu energía recorre el equipo.' },
   { name: 'Campeón', desc: 'Espada a la espalda y un aura que sube desde el suelo. Los jefes empiezan a temerte.' },
-  { name: 'Paladín', desc: 'Rayos de energía te rodean. La disciplina es tu arma.' },
+  { name: 'Paladín', desc: 'Armadura dorada y espada de luz. La disciplina es tu arma.' },
   { name: 'Ascendido', desc: 'Armadura dorada y ojos que brillan. Lo que antes costaba ahora es quien eres.' },
-  { name: 'Leyenda', desc: 'Halo y marco de oro. Ya no persigues el cambio: lo irradias.' },
+  { name: 'Leyenda', desc: 'Pelo platino, alas de energía y halo. Ya no persigues el cambio: lo irradias.' },
 ];
 const formIndex = lvl => Math.min(FORMS.length - 1, Math.floor(lvl / 5));
 const formMinLvl = i => Math.max(1, i * 5);
 const CLASS_HEX = { cuerpo: '#87a06a', mente: '#6e9e98', disciplina: '#e5a54b', espiritu: '#8c7db3', oficio: '#c56f7c', balanced: '#d8693a', none: '#b7aa92' };
 let avatarSeq = 0;
 // Retrato del protagonista (imagen de Mauro) con efectos que se suman en cada forma.
-const protaImg = stage => `img/${['prota', 'prota', 'prota-10', 'prota-10', 'prota-20', 'prota-20', 'prota-30', 'prota-30', 'prota-40', 'prota-40'][stage]}.jpg`;
+const protaImg = stage => `img/${['prota', 'prota-5', 'prota-10', 'prota-15', 'prota-20', 'prota-25', 'prota-30', 'prota-35', 'prota-40', 'prota-45'][stage]}.jpg`;
 const EYES = [[57, 51.6], [76.5, 52.5]]; // posición de los ojos en el retrato (viewBox 120×142)
 function avatarSVG(stage, accent = '#e5a54b', extra = '') {
   const id = 'av' + (++avatarSeq);
@@ -299,7 +299,7 @@ function avatarSVG(stage, accent = '#e5a54b', extra = '') {
   // rayos de energía
   if (stage >= 7) fx += `<g stroke="${trim}" stroke-width="1.4" fill="none" stroke-linejoin="round" ${glow} class="av-bolt"><path d="M18 142 L24 120 L19 116 L28 92"/><path d="M104 142 L97 124 L103 119 L94 98"/></g>`;
   // ojos que brillan
-  if (stage >= 8) fx += EYES.map(([x, y], i) => `<g class="av-eyes" ${glow}><ellipse cx="${x}" cy="${y}" rx="3.2" ry="1.6" fill="${trim}" opacity=".7" style="mix-blend-mode:screen"/><path d="M${x + 2} ${y} L${x + 12 + i * 3} ${y - 3}" stroke="${trim}" stroke-width="1" opacity=".75"/></g>`).join('');
+  if (stage === 8) fx += EYES.map(([x, y], i) => `<g class="av-eyes" ${glow}><ellipse cx="${x}" cy="${y}" rx="3.2" ry="1.6" fill="${trim}" opacity=".7" style="mix-blend-mode:screen"/><path d="M${x + 2} ${y} L${x + 12 + i * 3} ${y - 3}" stroke="${trim}" stroke-width="1" opacity=".75"/></g>`).join('');
   // chispas
   if (stage >= 3) {
     const n = Math.min(10, 2 + stage);
