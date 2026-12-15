@@ -320,3 +320,44 @@ select.input { -webkit-appearance: none; appearance: none; background-image: lin
 .m-prog .btn { padding: 5px 9px; }
 .skip-link { position: absolute; top: 6px; right: 8px; background: none; border: 0; font-family: var(--mono); font-size: 10px; color: #6d6252; text-decoration: underline; cursor: pointer; }
 .mission-card .xp-chip { align-self: flex-end; }
+
+/* ---------- Clase ---------- */
+.class-card { background: linear-gradient(135deg, #2a2119, #1d1a22 70%), var(--card); }
+.class-name { font-family: var(--display); font-size: 40px; line-height: 1; text-transform: uppercase; text-shadow: 3px 3px 0 var(--orange); margin: 2px 0 6px; }
+.c-mente .class-name { text-shadow: 3px 3px 0 var(--teal); } .c-cuerpo .class-name { text-shadow: 3px 3px 0 var(--moss); }
+.c-espiritu .class-name { text-shadow: 3px 3px 0 var(--violet); } .c-oficio .class-name { text-shadow: 3px 3px 0 var(--rose); }
+.c-disciplina .class-name { text-shadow: 3px 3px 0 var(--amber); }
+.ctiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.ctile { background: var(--card2); border: 2px solid var(--ink); border-radius: 3px; padding: 8px 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ctile b { font-family: var(--display); font-size: 18px; } .ctile small { font-family: var(--mono); font-size: 9px; color: var(--muted); text-transform: uppercase; }
+.ctile.on { background: var(--amber); color: var(--ink); } .ctile.on small { color: var(--ink); }
+.small-pill { font-size: 11px; padding: 3px 8px; margin-bottom: 12px; }
+
+/* ---------- Análisis ---------- */
+.huge { font-family: var(--display); font-size: 44px; line-height: 1; }
+.stack { display: flex; height: 14px; background: #3a3128; border: 2px solid var(--ink); margin: 12px 0 10px; overflow: hidden; }
+.stack i { display: block; height: 100%; }
+.legend { font-size: 13px; padding: 3px 0; } .legend span i { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border: 1px solid var(--ink); }
+.range-tabs { margin-bottom: 16px; }
+.chart { margin-top: 18px; }
+.chart .plot { position: relative; height: 150px; display: flex; align-items: flex-end; gap: 8px; border-bottom: 2px solid var(--ink); }
+.chart .vbar-wrap { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.chart .vbar { width: 100%; background: var(--orange); border: 2px solid var(--ink); border-bottom: 0; min-height: 4px; position: relative; opacity: .85; }
+.chart .vbar.cur { background: var(--amber); opacity: 1; }
+.chart .vbar span { position: absolute; top: -17px; left: 0; right: 0; text-align: center; font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.chart .xlabels { display: flex; gap: 8px; margin-top: 6px; }
+.chart .xlabels small { flex: 1; text-align: center; font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.avgline { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--rose); pointer-events: none; }
+.stats3 { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
+.stat b { display: block; color: var(--text); }
+.stat span { font-family: var(--mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.boxes { margin: 0 0 16px; gap: 8px; }
+.boxes .stat { background: var(--card); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); padding: 10px 4px; }
+.boxes .stat b { font-family: var(--display); font-size: 26px; }
+.hstat { padding: 10px 0; border-bottom: 1px dashed var(--line); } .hstat:last-child { border-bottom: 0; }
+.big-pct { font-family: var(--display); font-size: 22px; }
+.hbar { position: relative; height: 10px; background: #3a3128; border: 2px solid var(--ink); margin: 6px 0; }
+.hbar i { display: block; height: 100%; } .hbar em { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--text); }
+.change { padding: 10px 0; border-bottom: 1px dashed var(--line); } .change:last-child { border-bottom: 0; }
+.cmp { display: grid; grid-template-columns: 48px 1fr 40px; align-items: center; gap: 8px; margin-top: 6px; }
+.cmp small { font-family: var(--mono); font-size: 10px; color: var(--muted); }

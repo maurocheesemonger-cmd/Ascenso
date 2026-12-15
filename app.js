@@ -729,6 +729,8 @@ function renderProgress() {
   const ev = S.events.slice(0, 25).map(e => `<div class="log-item" style="color:${e.kind === 'down' ? 'var(--bad)' : e.kind === 'up' ? 'var(--good)' : 'inherit'}">${esc(e.text)} <span class="muted">· ${fmtDate(e.date)}</span></div>`).join('') || '<p class="muted">Sin eventos aún.</p>';
   const defeated = S.bosses.filter(b => b.defeatedAt).length;
   return `${statusPanel()}
+    ${classPanel()}
+    ${analyticsPanels()}
     <div class="panel"><p class="sys-title">El Despertar · 66 días</p>
       <div class="grid66">${cells}</div>
       <p class="muted small" style="margin:10px 0 0">Empezaste el ${fmtDate(S.startDate)} · Mejor racha: ${S.bestStreak} días · Jefes derrotados: ${defeated}</p></div>
@@ -1045,7 +1047,12 @@ function nextBreathPhase() {
 function stopBreath(completed) {
   if (!breathRun) return;
   breathRun.timers.forEach(t => { clearInterval(t); clearTimeout(t); });
+  const b = breathRun.b;
   breathRun = null;
+  if (completed) {
+    const L = dayLog(today());
+    L.breathMin = Math.round(((L.breathMin || 0) + b.rounds * b.phases.reduce((a, p) => a + p[1], 0) / 60) * 10) / 10;
+  }
   closeModal();
   if (completed) {
     S.stats.breathSessions++;
@@ -1053,6 +1060,141 @@ function stopBreath(completed) {
     addEvent('Sesión de respiración completada', 'up');
     save(); render();
   }
+}
+
+/* ======================= Clase de cazador ======================= */
+const CLASSES = {
+  cuerpo: { name: 'Berserker', icon: '⚔', desc: 'Tu fuerza está en el cuerpo: entrenas, te mueves y no negocias con el cansancio.' },
+  mente: { name: 'Erudito', icon: '◈', desc: 'Acumulas conocimiento: lees, estudias y piensas antes de actuar.' },
+  disciplina: { name: 'Asceta', icon: '⛨', desc: 'Tu arma es la disciplina: cumples aunque no tengas ganas.' },
+  espiritu: { name: 'Oráculo', icon: '✧', desc: 'Miras hacia dentro: calma, reflexión y valor para enfrentarte a tus creencias.' },
+  oficio: { name: 'Forjador', icon: '⚒', desc: 'Construyes: tu trabajo y tus proyectos son tu campo de batalla.' },
+  balanced: { name: 'Vagabundo', icon: '✦', desc: 'Avanzas en todos los frentes a la vez, sin una especialidad clara. Versátil y difícil de encasillar.' },
+  none: { name: 'Sin clase', icon: '?', desc: 'Completa misiones para que el Sistema te asigne una clase.' },
+};
+function hunterClass() {
+  const entries = Object.entries(S.attrs).sort((a, b) => b[1] - a[1]);
+  const total = entries.reduce((a, [, v]) => a + v, 0);
+  if (total < 10) return { key: 'none', ...CLASSES.none, total, entries };
+  const [topK, topV] = entries[0], [secK, secV] = entries[1];
+  if (topV / total < 0.26) return { key: 'balanced', ...CLASSES.balanced, total, entries };
+  const affinity = secV >= topV * 0.8 ? secK : null;
+  return { key: topK, ...CLASSES[topK], affinity, total, entries };
+}
+function classPanel() {
+  const c = hunterClass();
+  const tiles = Object.entries(ATTRS).map(([k, a]) => `<div class="ctile ${k === c.key ? 'on' : ''}"><span>${a.icon}</span><b>${S.attrs[k] || 0}</b><small>${a.name.slice(0, 4)}</small></div>`).join('');
+  return `<div class="panel class-card c-${c.key}">
+    <div class="row between"><p class="sys-title">Análisis de cazador · Día ${programDay()}</p><span class="pill small-pill">🔥 ${S.streak}</span></div>
+    <div class="class-name">${c.icon} ${esc(c.name)}</div>
+    ${c.affinity ? `<div class="muted small" style="margin-bottom:6px">con afinidad de ${CLASSES[c.affinity].name}</div>` : ''}
+    <p style="margin:4px 0 12px">${esc(c.desc)}</p>
+    <div class="ctiles">${tiles}</div>
+    <button class="btn ghost block sm" style="margin-top:12px" data-act="why-class">¿Por qué esta clase? →</button></div>`;
+}
+function whyClassModal() {
+  const c = hunterClass();
+  const rows = c.entries.map(([k, v]) => { const pct = c.total ? Math.round(v / c.total * 100) : 0; return `<div class="attr"><div class="row between"><span>${ATTRS[k].icon} ${ATTRS[k].name}</span><b>${pct}%</b></div><div class="bar"><i style="width:${pct}%"></i></div></div>`; }).join('');
+  openModal(`<div class="panel"><p class="sys-title">¿Por qué ${esc(c.name)}?</p>
+    <p style="margin-top:0">Tu clase sale del reparto de tus puntos de atributo (los ganas al completar misiones, retos y sesiones).</p>
+    ${rows}
+    <p class="muted small">· Si un atributo domina, te da su clase.<br>· Si el segundo está muy cerca (80% o más), aparece como afinidad.<br>· Si ninguno pasa del 26% del total, eres Vagabundo.<br>· La clase cambia a medida que cambian tus hábitos.</p>
+    <button class="btn block" data-act="close-modal">Entendido</button></div>`);
+}
+
+/* ======================= Análisis ======================= */
+const TIME_SOURCES = [
+  { k: 'focusMin', name: 'Foco', color: 'var(--orange)' },
+  { k: 'meditMin', name: 'Meditación', color: 'var(--violet)' },
+  { k: 'breathMin', name: 'Respiración', color: 'var(--teal)' },
+  { k: 'workoutMin', name: 'Entreno', color: 'var(--moss)' },
+];
+function rangeDays(range) {
+  const t = today();
+  let from = range === 'week' ? addDays(t, -6) : range === 'month' ? addDays(t, -29) : S.startDate;
+  if (from < S.startDate) from = S.startDate;
+  const days = [];
+  for (let d = from; d <= t; d = addDays(d, 1)) days.push(d);
+  return days;
+}
+/** Requeridas y hechas en un conjunto de días (incluye semanales prorrateadas). */
+function completionIn(days) {
+  let req = 0, done = 0;
+  for (const d of days) { const L = S.log[d] || {}; const r = requiredHabits(d); req += r.length; done += r.filter(h => L.done?.[h.id]).length; }
+  for (const h of S.habits.filter(x => x.perWeek)) {
+    const act = days.filter(d => h.createdAt <= d && (!h.archivedAt || h.archivedAt > d));
+    if (!act.length) continue;
+    const need = Math.ceil(h.perWeek * act.length / 7);
+    const got = act.filter(d => S.log[d]?.done?.[h.id]).length;
+    req += need; done += Math.min(got, need);
+  }
+  return { req, done, pct: req ? done / req : 0 };
+}
+function habitPctIn(h, days) {
+  const act = days.filter(d => h.createdAt <= d && (!h.archivedAt || h.archivedAt > d));
+  if (h.perWeek) {
+    if (!act.length) return null;
+    const need = Math.max(1, Math.ceil(h.perWeek * act.length / 7));
+    const got = act.filter(d => S.log[d]?.done?.[h.id]).length;
+    return { got, need, pct: Math.min(1, got / need) };
+  }
+  const reqD = act.filter(d => dayMatches(h, d) && !S.log[d]?.skipped?.[h.id]);
+  if (!reqD.length) return null;
+  const got = reqD.filter(d => S.log[d]?.done?.[h.id]).length;
+  return { got, need: reqD.length, pct: got / reqD.length };
+}
+function analyticsPanels() {
+  const range = ui.range || 'week';
+  const days = rangeDays(range);
+  const t = today();
+  // tiempo invertido
+  const time = TIME_SOURCES.map(src => ({ ...src, v: days.reduce((a, d) => a + (S.log[d]?.[src.k] || 0), 0) }));
+  const totalMin = time.reduce((a, x) => a + x.v, 0);
+  const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)}h ${Math.round(m % 60)}m` : `${Math.round(m)}m`;
+  const timeBar = totalMin ? time.filter(x => x.v).map(x => `<i style="width:${x.v / totalMin * 100}%;background:${x.color}"></i>`).join('') : '';
+  const legend = time.filter(x => x.v).map(x => `<div class="row between legend"><span><i style="background:${x.color}"></i>${x.name}</span><b>${fmtMin(x.v)}</b></div>`).join('') || '<p class="muted small">Usa Foco, Respiración o las herramientas para empezar a sumar tiempo.</p>';
+  // gráfica
+  let bars = [];
+  if (range === 'week') {
+    bars = days.map(d => ({ label: WEEKDAYS[parseDate(d).getDay()], ...completionIn([d]), cur: d === t }));
+  } else {
+    const weeks = {};
+    for (const d of days) (weeks[weekStart(d)] ||= []).push(d);
+    const keys = Object.keys(weeks).sort().slice(-(range === 'month' ? 5 : 12));
+    bars = keys.map(k => ({ label: `${parseDate(k).getDate()}/${parseDate(k).getMonth() + 1}`, ...completionIn(weeks[k]), cur: k === weekStart(t) }));
+  }
+  const all = completionIn(days);
+  const avg = Math.round(all.pct * 100);
+  const chart = `<div class="chart"><div class="plot">${bars.map(b => `<div class="vbar-wrap"><div class="vbar ${b.cur ? 'cur' : ''}" style="height:${Math.round(b.pct * 100)}%"><span>${b.req ? Math.round(b.pct * 100) : '–'}</span></div></div>`).join('')}
+    <div class="avgline" style="bottom:${avg}%"></div></div>
+    <div class="xlabels">${bars.map(b => `<small>${b.label}</small>`).join('')}</div></div>`;
+  // cifras
+  const completions = days.reduce((a, d) => a + Object.keys(S.log[d]?.done || {}).length, 0);
+  const activeDays = days.filter(d => Object.keys(S.log[d]?.done || {}).length).length;
+  // por misión
+  const hs = S.habits.filter(h => !h.archivedAt);
+  const perHabit = hs.map(h => ({ h, r: habitPctIn(h, days) })).filter(x => x.r).sort((a, b) => b.r.pct - a.r.pct);
+  const habitRows = perHabit.map(({ h, r }) => { const pct = Math.round(r.pct * 100); const col = pct >= 80 ? 'var(--moss)' : pct >= 50 ? 'var(--amber)' : 'var(--bad)';
+    return `<div class="hstat"><div class="row between"><span class="grow">${esc(h.name)}</span><b class="big-pct">${pct}%</b></div>
+      <div class="hbar"><i style="width:${pct}%;background:${col}"></i><em style="left:${avg}%"></em></div>
+      <div class="row between muted small"><span>${r.got} de ${r.need} ${h.perWeek ? 'veces' : 'días'}</span><span>tu media ${avg}%</span></div></div>`; }).join('') || '<p class="muted">Sin datos todavía.</p>';
+  // qué ha cambiado: últimos 7 días frente a los 7 anteriores
+  const last7 = [], prev7 = [];
+  for (let i = 0; i < 7; i++) { last7.push(addDays(t, -i)); prev7.push(addDays(t, -7 - i)); }
+  const changes = hs.map(h => { const a = habitPctIn(h, last7.filter(d => d >= S.startDate)), b = habitPctIn(h, prev7.filter(d => d >= S.startDate)); return a && b ? { h, a: a.pct, b: b.pct, delta: Math.round((a.pct - b.pct) * 100) } : null; }).filter(Boolean)
+    .sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta));
+  const changeRows = changes.map(c => `<div class="change"><div class="row between"><span class="grow">${esc(c.h.name)}</span><b style="color:${c.delta > 0 ? 'var(--moss)' : c.delta < 0 ? 'var(--bad)' : 'var(--muted)'}">${c.delta > 0 ? '↑ +' : c.delta < 0 ? '↓ ' : '= '}${c.delta}%</b></div>
+    <div class="cmp"><small>Antes</small><div class="mini-bar"><i style="width:${c.b * 100}%;background:#6d6252"></i></div><small>${Math.round(c.b * 100)}%</small></div>
+    <div class="cmp"><small>Ahora</small><div class="mini-bar"><i style="width:${c.a * 100}%"></i></div><small>${Math.round(c.a * 100)}%</small></div></div>`).join('') || '<p class="muted">Necesito al menos dos semanas de datos para comparar.</p>';
+  const rangeName = { week: 'últimos 7 días', month: 'últimos 30 días', all: 'desde el inicio' }[range];
+  return `<div class="panel"><p class="sys-title">Tiempo invertido</p>
+      <div class="row between"><div class="huge">${fmtMin(totalMin)}</div><span class="muted small" style="text-align:right">${{ week: 'en los últimos 7 días', month: 'en los últimos 30 días', all: 'desde el inicio' }[range]}</span></div>
+      <div class="stack">${timeBar}</div>${legend}</div>
+    <div class="tabs range-tabs">${['week', 'month', 'all'].map(r => `<button class="tab ${range === r ? 'on' : ''}" data-act="range" data-r="${r}">${{ week: 'Semana', month: 'Mes', all: 'Todo' }[r]}</button>`).join('')}</div>
+    <div class="panel"><div class="row between"><p class="sys-title">Cumplimiento ${range === 'week' ? 'diario' : 'semanal'}</p><span class="muted small">media ${avg}%</span></div>${chart}</div>
+    <div class="stats3 boxes"><div class="stat"><b>${completions}</b><span>Misiones hechas</span></div><div class="stat"><b>${activeDays}</b><span>Días activos</span></div><div class="stat"><b>${(completions / Math.max(1, days.length)).toFixed(1)}</b><span>Por día</span></div></div>
+    <div class="panel"><p class="sys-title">Tus misiones · ${rangeName}</p><p class="muted small" style="margin-top:0">Cuánto cumples cada una. La marca vertical es tu media.</p>${habitRows}</div>
+    <div class="panel"><p class="sys-title">Qué ha cambiado</p><p class="muted small" style="margin-top:0">Últimos 7 días frente a los 7 anteriores.</p>${changeRows}</div>`;
 }
 
 /* ======================= Panel de misiones ======================= */
@@ -1236,6 +1378,8 @@ document.addEventListener('click', e => {
     case 'skip': skipHabit(id); break;
     case 'unskip': unskipHabit(id); break;
     case 'mtab': ui.mtab = el.dataset.t; render(); break;
+    case 'range': ui.range = el.dataset.r; render(); break;
+    case 'why-class': whyClassModal(); break;
     case 'penalty': completePenalty(); break;
     case 'surprise': completeSurprise(); break;
     case 'reroll': confirmModal('Cambiar reto', `Cambiar el reto de hoy por otro cuesta ${REROLL_COST} XP. Solo se puede una vez por semana.`, rerollSurprise, 'Cambiar'); break;
