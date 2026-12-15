@@ -292,3 +292,8 @@ select.input { -webkit-appearance: none; appearance: none; background-image: lin
 .breath-label b { font-family: var(--display); font-size: 24px; }
 .breath-label span { font-family: var(--mono); font-size: 28px; color: var(--amber); }
 .tabbar button { font-size: 9px; }
+
+/* ---------- Retos sorpresa ---------- */
+.tier { font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 3px 7px; border: 2px solid var(--ink); border-radius: 2px; margin-bottom: 12px; color: var(--ink); }
+.tier.t1 { background: var(--moss); } .tier.t2 { background: var(--teal); } .tier.t3 { background: var(--orange); } .tier.t4 { background: var(--bad); }
+.boss-link { font-family: var(--mono); font-size: 12px; background: #3a1d17; border: 2px solid var(--ink); padding: 7px 10px; margin-bottom: 8px; color: #f2b3a4; }
