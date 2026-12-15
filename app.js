@@ -905,36 +905,66 @@ function beep(times = 3) {
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };
 const RING_C = 2 * Math.PI * 88;
 
+const POMO = {
+  clasico: { name: 'Clásico 25/5', work: 25, short: 5, long: 15, every: 4 },
+  profundo: { name: 'Profundo 50/10', work: 50, short: 10, long: 20, every: 2 },
+  corto: { name: 'Corto 15/3', work: 15, short: 3, long: 10, every: 4 },
+};
+const POMO_COUNTS = [1, 2, 3, 4, 6, 8];
+function pomoDots(f) {
+  return `<div class="pomo-dots">${Array.from({ length: f.total }, (_, i) => {
+    const cls = i < f.done ? 'done' : (i === f.done && f.mode === 'work' ? 'cur' : '');
+    return `<i class="${cls}"></i>${(i + 1) % f.every === 0 && i < f.total - 1 ? '<b></b>' : ''}`;
+  }).join('')}</div>`;
+}
+function phaseLabel(f, mode = f.mode, kind = f.kind) {
+  if (mode === 'work') return `Pomodoro ${Math.min(f.done + 1, f.total)}/${f.total}`;
+  return kind === 'long' ? 'Descanso largo' : 'Descanso corto';
+}
 function focusSection() {
-  const f = S.focus;
+  let f = S.focus;
+  if (f && !f.total) { S.focus = f = null; } // sesiones del formato antiguo
   const L = S.log[today()] || {};
   let html = '';
   if (f && (f.mode === 'work' || f.mode === 'break')) {
     const total = f.endAt - f.startAt, left = f.endAt - Date.now();
     const h = f.habitId && S.habits.find(x => x.id === f.habitId);
-    html += `<div class="panel ${f.mode === 'break' ? 'purple' : ''}"><p class="sys-title">${f.mode === 'work' ? 'Sesión de foco' : 'Descanso'}</p>
+    html += `<div class="panel ${f.mode === 'break' ? 'purple' : ''}"><div class="row between"><p class="sys-title">${phaseLabel(f)}</p><span class="muted small">${POMO[f.preset]?.name || ''}</span></div>
+      ${pomoDots(f)}
       <div class="ring-wrap"><svg viewBox="0 0 200 200" class="ring"><circle cx="100" cy="100" r="88" class="ring-bg"/>
       <circle cx="100" cy="100" r="88" class="ring-fg ${f.mode}" id="focus-ring" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C * (1 - Math.min(1, (total - left) / total))}"/></svg>
       <div class="ring-time" id="focus-time">${mmss(left)}</div></div>
-      ${f.mode === 'work' ? `<p class="muted" style="text-align:center">${ATTRS[f.attr].icon} ${ATTRS[f.attr].name} · +${f.minutes} XP al terminar${h ? `<br>Completará: <b>${esc(h.name)}</b>` : ''}</p>
-      <button class="btn ghost block" data-act="focus-cancel">Abandonar</button>` : `<button class="btn ghost block" data-act="focus-skip-break">Terminar descanso</button>`}
-      <p class="muted small" style="margin-bottom:0">Puedes cerrar la app: al volver, el tiempo sigue contando y recibirás el XP si ya terminó.</p></div>`;
-  } else if (f && f.mode === 'rest-offer') {
-    html += `<div class="panel gold"><p class="sys-title">Sesión completada</p><p style="margin-top:0">${f.minutes} minutos de foco. ¿Descansas?</p>
-      <div class="row"><button class="btn grow" data-act="focus-break" data-min="5">5 min</button><button class="btn grow" data-act="focus-break" data-min="10">10 min</button><button class="btn ghost grow" data-act="focus-skip-break">Saltar</button></div></div>`;
+      <p class="muted" style="text-align:center;margin-top:0">${f.mode === 'work' ? `${ATTRS[f.attr].icon} ${ATTRS[f.attr].name} · +${f.work} XP por pomodoro` : 'Levántate, bebe agua, mira lejos.'}
+      <br>Llevas ${f.done} pomodoro${f.done === 1 ? '' : 's'} · ${f.doneMin} min${h ? `<br>Misión: <b>${esc(h.name)}</b>` : ''}</p>
+      <div class="row">${f.mode === 'break' ? `<button class="btn grow" data-act="pomo-skip">⏭ Saltar descanso</button>` : ''}
+      <button class="btn ghost grow" data-act="focus-cancel">■ Terminar</button></div>
+      <p class="muted small" style="margin-bottom:0">${f.auto ? 'Las fases se encadenan solas con un pitido.' : 'Al acabar cada fase te espera para seguir.'} Puedes cerrar la app: el tiempo sigue contando.</p></div>`;
+  } else if (f && f.mode === 'wait') {
+    html += `<div class="panel gold"><p class="sys-title">${f.next === 'work' ? 'Descanso terminado' : 'Pomodoro completado'}</p>
+      ${pomoDots(f)}
+      <p style="margin-top:0">Llevas ${f.done} de ${f.total} · ${f.doneMin} min de foco.</p>
+      <button class="btn block" data-act="pomo-next">▶ ${f.next === 'work' ? `Empezar ${phaseLabel(f, 'work')} (${f.work} min)` : `${phaseLabel(f, 'break', f.kind)} (${f.kind === 'long' ? f.long : f.short} min)`}</button>
+      <div class="row" style="margin-top:8px">${f.next === 'break' ? `<button class="btn ghost grow" data-act="pomo-skip">Saltar descanso</button>` : ''}<button class="btn ghost grow" data-act="focus-cancel">Terminar</button></div></div>`;
   } else {
-    const min = ui.focusMin || 25;
+    const pk = ui.pomo || S.settings.pomo || 'clasico', P = POMO[pk];
+    const n = ui.pomoCount || S.settings.pomoCount || 4;
+    const auto = S.settings.pomoAuto !== false;
     const t = today();
     const Ld = S.log[t] || { done: {} };
     const pending = activeHabits(t).filter(h => !Ld.done[h.id]);
-    html += `<div class="panel"><p class="sys-title">Sesión de foco</p>
-      <p class="muted" style="margin-top:0">Trabajo profundo sin distracciones. Ganas 1 XP por minuto.</p>
-      <label class="f">Duración</label><div class="chips">${FOCUS_PRESETS.map(m => `<button class="chip ${m === min ? 'on' : ''}" data-act="focus-preset" data-min="${m}">${m} min</button>`).join('')}</div>
+    const longs = Math.floor((n - 1) / P.every), shorts = n - 1 - longs;
+    const totalMin = n * P.work + shorts * P.short + longs * P.long;
+    html += `<div class="panel"><p class="sys-title">Pomodoro</p>
+      <p class="muted" style="margin-top:0">Bloques de foco con descansos cortos y uno largo cada ${P.every}. Ganas 1 XP por minuto de foco.</p>
+      <label class="f">Método</label><div class="chips">${Object.entries(POMO).map(([k, x]) => `<button class="chip ${k === pk ? 'on' : ''}" data-act="pomo-preset" data-k="${k}">${x.name}</button>`).join('')}</div>
+      <label class="f">Pomodoros</label><div class="chips">${POMO_COUNTS.map(x => `<button class="chip ${x === n ? 'on' : ''}" data-act="pomo-count" data-n="${x}">${x}</button>`).join('')}</div>
+      <p class="muted small">${n} × ${P.work} min foco${shorts ? ` · ${shorts} × ${P.short} min descanso` : ''}${longs ? ` · ${longs} × ${P.long} min descanso largo` : ''} · ≈ ${totalMin} min en total</p>
       <label class="f">Atributo que entrenas</label><div class="chips" id="f-attr">${Object.entries(ATTRS).map(([k, a]) => `<button class="chip ${k === (ui.focusAttr || 'oficio') ? 'on' : ''}" data-v="${k}">${a.icon} ${a.name}</button>`).join('')}</div>
-      <label class="f">Al terminar, completar misión (opcional)</label>
-      <select class="input" id="f-habit"><option value="">Ninguna</option>${pending.map(h => `<option value="${h.id}">${esc(h.name)}</option>`).join('')}</select>
-      <button class="btn block" style="margin-top:14px" data-act="focus-start">▶ Empezar ${min} min</button>
-      <p class="muted small" style="margin-bottom:0">Hoy: ${L.focusMin || 0} min · Total: ${S.stats.focusMinutes} min en ${S.stats.focusSessions} sesiones</p></div>`;
+      <label class="f">Sumar a la misión (opcional)</label>
+      <select class="input" id="f-habit"><option value="">Ninguna</option>${pending.map(h => `<option value="${h.id}">${esc(h.name)}${h.target ? ` (${h.target} ${esc(h.unit)})` : ''}</option>`).join('')}</select>
+      <label class="toggle-row" style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><span>Encadenar fases automáticamente</span><input type="checkbox" id="pomo-auto" ${auto ? 'checked' : ''}></label>
+      <button class="btn block" style="margin-top:14px" data-act="focus-start">▶ Empezar ${n} pomodoro${n === 1 ? '' : 's'}</button>
+      <p class="muted small" style="margin-bottom:0">Hoy: ${L.focusMin || 0} min · Total: ${S.stats.focusMinutes} min en ${S.stats.focusSessions} pomodoros</p></div>`;
   }
   return html;
 }
@@ -958,49 +988,82 @@ document.addEventListener('click', e => {
 
 function startFocus() {
   unlockAudio();
-  const min = ui.focusMin || 25;
+  const pk = ui.pomo || S.settings.pomo || 'clasico', P = POMO[pk];
+  const n = ui.pomoCount || S.settings.pomoCount || 4;
+  const auto = document.getElementById('pomo-auto') ? document.getElementById('pomo-auto').checked : S.settings.pomoAuto !== false;
+  Object.assign(S.settings, { pomo: pk, pomoCount: n, pomoAuto: auto });
   const now = Date.now();
-  S.focus = { mode: 'work', minutes: min, startAt: now, endAt: now + min * 60000, attr: ui.focusAttr || 'oficio', habitId: document.getElementById('f-habit')?.value || '' };
+  S.focus = { mode: 'work', kind: '', preset: pk, work: P.work, short: P.short, long: P.long, every: P.every, total: n, done: 0, doneMin: 0, auto,
+    startAt: now, endAt: now + P.work * 60000, attr: ui.focusAttr || 'oficio', habitId: document.getElementById('f-habit')?.value || '' };
   save(); render();
 }
-function startBreak(min) {
-  unlockAudio();
-  const now = Date.now();
-  S.focus = { mode: 'break', minutes: min, startAt: now, endAt: now + min * 60000 };
-  save(); render();
+function startPhase(mode, at) {
+  const f = S.focus;
+  const min = mode === 'work' ? f.work : (f.kind === 'long' ? f.long : f.short);
+  Object.assign(f, { mode, startAt: at, endAt: at + min * 60000 });
+}
+// Termina la fase actual. Devuelve false si la secuencia ha acabado.
+function endPhase(at) {
+  const f = S.focus;
+  if (f.mode === 'work') {
+    f.done++; f.doneMin += f.work;
+    S.stats.focusSessions++; S.stats.focusMinutes += f.work;
+    const L = dayLog(today()); L.focusMin = (L.focusMin || 0) + f.work;
+    gainXP(f.work, f.attr, Math.max(1, Math.round(f.work / 25)), true);
+    if (f.done >= f.total) { finishPomodoro(true); return false; }
+    f.kind = f.done % f.every === 0 ? 'long' : 'short';
+    if (f.auto) startPhase('break', at); else Object.assign(f, { mode: 'wait', next: 'break' });
+    toast(`Pomodoro ${f.done}/${f.total} ✓ +${f.work} XP · ${f.kind === 'long' ? 'descanso largo' : 'descanso'}`);
+  } else {
+    if (f.auto) startPhase('work', at); else Object.assign(f, { mode: 'wait', next: 'work' });
+    toast(`A por el pomodoro ${f.done + 1}/${f.total}`);
+  }
+  return true;
+}
+function finishPomodoro(complete) {
+  const f = S.focus;
+  S.focus = null;
+  if (!f || !f.done) { if (f) addEvent('Pomodoro abandonado sin completar ninguno', 'down'); return; }
+  addEvent(`Pomodoro: ${f.done}/${f.total} · ${f.doneMin} min (+${f.doneMin} XP)`, 'up');
+  const extra = creditHabit(f.habitId, f.doneMin);
+  const pts = f.done * Math.max(1, Math.round(f.work / 25));
+  systemModal(complete ? 'POMODORO COMPLETADO' : 'POMODORO TERMINADO', `<div class="big">${f.done} × ${f.work} min</div>${extra}<p class="xp-chip">+${f.doneMin} XP · ${ATTRS[f.attr].name} +${pts}</p>`);
 }
 function cancelFocus() {
-  if (S.focus?.mode === 'work') addEvent(`Sesión de foco abandonada (${S.focus.minutes} min)`, 'down');
-  S.focus = null; save(); render();
+  finishPomodoro(false);
+  save(); render();
+}
+function skipBreak() {
+  const f = S.focus;
+  if (!f) return;
+  if (f.mode === 'wait' && f.next === 'break' || f.mode === 'break') { startPhase('work', Date.now()); }
+  else if (f.mode === 'wait') startPhase('work', Date.now());
+  save(); render();
+}
+function nextPhase() {
+  const f = S.focus;
+  if (!f || f.mode !== 'wait') return;
+  unlockAudio();
+  startPhase(f.next, Date.now());
+  save(); render();
 }
 function tickFocus() {
-  const f = S.focus;
+  let f = S.focus;
   if (!f || (f.mode !== 'work' && f.mode !== 'break')) return;
+  if (!f.total) { S.focus = null; save(); return; }
+  if (f.endAt <= Date.now()) {
+    // al volver a la app pueden haber pasado varias fases
+    let guard = 50;
+    while (guard-- && S.focus && (S.focus.mode === 'work' || S.focus.mode === 'break') && S.focus.endAt <= Date.now()) {
+      if (!endPhase(S.focus.endAt)) break;
+    }
+    beep(); save(); render(); return;
+  }
   const left = f.endAt - Date.now();
-  if (left <= 0) return finishFocus();
   const el = document.getElementById('focus-time');
   if (el) el.textContent = mmss(left);
   const ring = document.getElementById('focus-ring');
   if (ring) ring.setAttribute('stroke-dashoffset', RING_C * (1 - (f.endAt - f.startAt - left) / (f.endAt - f.startAt)));
-}
-function finishFocus() {
-  const f = S.focus;
-  beep();
-  if (f.mode === 'break') {
-    S.focus = null; toast('Descanso terminado. A por la siguiente.'); save(); render(); return;
-  }
-  S.focus = { mode: 'rest-offer', minutes: f.minutes };
-  S.stats.focusSessions++;
-  S.stats.focusMinutes += f.minutes;
-  const L = dayLog(today());
-  L.focusMin = (L.focusMin || 0) + f.minutes;
-  const pts = Math.max(1, Math.round(f.minutes / 25));
-  gainXP(f.minutes, f.attr, pts, true);
-  addEvent(`Sesión de foco: ${f.minutes} min (+${f.minutes} XP)`, 'up');
-  let extra = '';
-  extra = creditHabit(f.habitId, f.minutes);
-  systemModal('SESIÓN DE FOCO COMPLETADA', `<div class="big">${f.minutes} min</div>${extra}<p class="xp-chip">+${f.minutes} XP · ${ATTRS[f.attr].name} +${pts}</p>`);
-  save(); render();
 }
 
 /* ======================= Respiración guiada ======================= */
@@ -1072,7 +1135,7 @@ const TOOLS = [
 ];
 function renderTools() {
   const tool = ui.tool || 'focus';
-  const live = { focus: S.focus && ['work', 'break'].includes(S.focus.mode), medit: !!S.medit, workout: !!S.workout };
+  const live = { focus: S.focus && ['work', 'break', 'wait'].includes(S.focus.mode), medit: !!S.medit, workout: !!S.workout };
   const grid = `<div class="tools">${TOOLS.map(t => `<button class="tool ${tool === t.k ? 'on' : ''}" data-act="tool" data-t="${t.k}" style="--tc:${t.color}"><span class="ticon">${t.icon}</span><span>${t.name}</span>${live[t.k] ? '<i class="live"></i>' : ''}</button>`).join('')}</div>`;
   const body = { focus: focusSection, medit: meditSection, breath: breathSection, workout: workoutSection, read: readSection, journal: journalSection }[tool]();
   return `<div class="dayhead" style="font-size:34px">HERRAMIENTAS</div>${grid}${body}`;
@@ -1596,11 +1659,12 @@ document.addEventListener('click', e => {
   if (act === 'bg-close') { if (e.target === el && !el.querySelector('.sys-banner')) closeModal(); return; }
   switch (act) {
     case 'close-modal': closeModal(); break;
-    case 'focus-preset': ui.focusMin = +el.dataset.min; render(); break;
+    case 'pomo-preset': ui.pomo = el.dataset.k; render(); break;
+    case 'pomo-count': ui.pomoCount = +el.dataset.n; render(); break;
     case 'focus-start': startFocus(); break;
-    case 'focus-cancel': confirmModal('Abandonar sesión', 'Si paras ahora no recibirás XP por esta sesión.', cancelFocus, 'Abandonar'); break;
-    case 'focus-skip-break': S.focus = null; save(); render(); break;
-    case 'focus-break': startBreak(+el.dataset.min); break;
+    case 'focus-cancel': confirmModal('Terminar pomodoro', 'Los pomodoros ya completados se guardan con su XP. El que está en marcha se pierde.', cancelFocus, 'Terminar'); break;
+    case 'pomo-skip': skipBreak(); break;
+    case 'pomo-next': nextPhase(); break;
     case 'breath-pattern': ui.breath = el.dataset.p; render(); break;
     case 'breath-start': startBreath(); break;
     case 'breath-stop': stopBreath(false); break;

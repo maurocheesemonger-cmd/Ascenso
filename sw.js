@@ -1,4 +1,4 @@
-const CACHE = 'ascenso-v7';
+const CACHE = 'ascenso-v8';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest',
   './fonts/archivo-black.woff2', './fonts/space-mono.woff2', './fonts/space-mono-bold.woff2', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
