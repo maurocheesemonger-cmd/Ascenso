@@ -266,14 +266,14 @@ function gainXP(amount, attr, pts = 0, silent = false) {
 const FORMS = [
   { name: 'Despertado', desc: 'Acabas de abrir los ojos. Sin equipo, solo la decisión de empezar.' },
   { name: 'Iniciado', desc: 'Primera prenda ganada: la bufanda de quien ya no se rinde el primer día.' },
-  { name: 'Rastreador', desc: 'Un visor que te deja ver lo que antes ignorabas: tus patrones.' },
+  { name: 'Rastreador', desc: 'Un auricular con HUD que te deja ver lo que antes ignorabas: tus patrones.' },
   { name: 'Cazador', desc: 'Primera hombrera y correa de equipo. Ya sales a cazar a diario.' },
   { name: 'Veterano', desc: 'Armadura completa en el pecho. Las misiones ya no te asustan.' },
-  { name: 'Élite', desc: 'Tu armadura se enciende con circuitos. Máscara de combate.' },
-  { name: 'Campeón', desc: 'La capucha se forja con cuernos. Los jefes empiezan a temerte.' },
+  { name: 'Élite', desc: 'Tu armadura se enciende con circuitos y marcas de energía en la cara.' },
+  { name: 'Campeón', desc: 'Un tocado de acero con aletas. Los jefes empiezan a temerte.' },
   { name: 'Paladín', desc: 'Una hoja a la espalda. Has convertido la disciplina en un arma.' },
-  { name: 'Ascendido', desc: 'Un aura te rodea. Lo que antes costaba ahora es quien eres.' },
-  { name: 'Leyenda', desc: 'Corona de luz. Ya no persigues el cambio: lo irradias.' },
+  { name: 'Ascendido', desc: 'Un aura te rodea y tus ojos brillan. Lo que antes costaba ahora es quien eres.' },
+  { name: 'Leyenda', desc: 'Corona de luz y pelo dorado. Ya no persigues el cambio: lo irradias.' },
 ];
 const formIndex = lvl => Math.min(FORMS.length - 1, Math.floor(lvl / 5));
 const formMinLvl = i => Math.max(1, i * 5);
@@ -281,68 +281,78 @@ const CLASS_HEX = { cuerpo: '#87a06a', mente: '#6e9e98', disciplina: '#e5a54b', 
 let avatarSeq = 0;
 function avatarSVG(stage, accent = '#e5a54b', extra = '') {
   const id = 'av' + (++avatarSeq);
-  const ink = '#070605', st = `stroke="${ink}" stroke-width="3" stroke-linejoin="round"`;
+  const ink = '#1a1210', st = `stroke="${ink}" stroke-width="3" stroke-linejoin="round"`, ln = `stroke="${ink}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
   const hood = stage >= 2 ? '#3d352e' : '#5c5147', hoodHi = stage >= 2 ? '#5d5248' : '#7d6f61';
   const body = stage >= 2 ? '#2f2924' : '#4b4239', metal = '#6f665b', metalHi = '#9b9184', metalLo = '#4a433b';
   const trim = stage >= 9 ? '#e9c46a' : accent, scarf = stage >= 9 ? '#e9c46a' : '#d8693a', scarfLo = stage >= 9 ? '#b8923f' : '#a84c28';
-  const skin = '#b98b69', skinLo = '#8a6248', hair = '#1d1714';
-  const H = 'M60 16 Q29 18 27 54 Q26 80 36 96 L84 96 Q94 80 93 54 Q91 18 60 16 Z';
-  const O = 'M60 34 Q41 35 40 60 Q40 80 50 90 L70 90 Q80 80 80 60 Q79 35 60 34 Z';
+  const skin = '#f1caa6', skinSh = '#d79f80', hair = '#2b1f19', hairHi = stage >= 9 ? '#e9c46a' : '#55392b', hairSh = '#170f0c';
   const B = 'M8 142 L13 112 Q20 95 40 91 L80 91 Q100 95 107 112 L112 142 Z';
+  const F = 'M41 48 Q40 72 50 84 Q56 92 60 93 Q64 92 70 84 Q80 72 79 48 Z';
   const glow = `filter="url(#${id}g)"`;
   let bg = '', g = '';
-  // ---- fondo: cielo, sol apagado, ciudad
   bg += `<rect width="120" height="142" fill="url(#${id}sky)"/>
-    <circle cx="60" cy="50" r="40" fill="${accent}" opacity=".10"/><circle cx="60" cy="50" r="28" fill="${accent}" opacity=".07"/>
+    <circle cx="60" cy="54" r="40" fill="${accent}" opacity=".10"/><circle cx="60" cy="54" r="28" fill="${accent}" opacity=".07"/>
     <path d="M0 142 L0 104 L8 104 L8 96 L16 96 L16 108 L24 108 L24 88 L30 88 L30 82 L36 82 L36 110 L84 110 L84 86 L92 86 L92 78 L98 78 L98 100 L106 100 L106 92 L114 92 L114 106 L120 106 L120 142 Z" fill="#0d0b09"/>
-    <g fill="${accent}" opacity=".55"><rect x="26" y="92" width="2" height="2"/><rect x="11" y="100" width="2" height="2"/><rect x="87" y="90" width="2" height="2"/><rect x="94" y="84" width="2" height="2"/><rect x="109" y="96" width="2" height="2"/><rect x="31" y="98" width="2" height="2" opacity=".5"/></g>`;
-  // ---- detrás del personaje
-  if (stage >= 8) g += `<path d="M60 2 L72 20 L94 10 L92 34 L116 36 L104 58 L118 80 L100 92 L112 120 L8 120 L20 92 L2 80 L16 58 L4 36 L28 34 L26 10 L48 20 Z" fill="${accent}" opacity=".22" stroke="${accent}" stroke-width="1.5" class="av-aura"/>`;
-  if (stage >= 7) g += `<path d="M99 1 L107 7 L47 98 L39 92 Z" fill="${metalHi}" ${st}/><path d="M101 5 L45 93" stroke="#fff" stroke-width="1" opacity=".35"/>
-    <path d="M85 17 L109 33" stroke="${ink}" stroke-width="8" stroke-linecap="round"/><path d="M85 17 L109 33" stroke="${trim}" stroke-width="3.5" stroke-linecap="round"/>`;
+    <g fill="${accent}" opacity=".55"><rect x="26" y="92" width="2" height="2"/><rect x="11" y="100" width="2" height="2"/><rect x="87" y="90" width="2" height="2"/><rect x="94" y="84" width="2" height="2"/><rect x="109" y="96" width="2" height="2"/></g>`;
+  // ---- detrás
+  if (stage >= 8) g += `<path d="M60 0 L72 18 L94 8 L92 32 L116 34 L104 56 L118 78 L100 90 L112 120 L8 120 L20 90 L2 78 L16 56 L4 34 L28 32 L26 8 L48 18 Z" fill="${accent}" opacity=".22" stroke="${accent}" stroke-width="1.5" class="av-aura"/>`;
+  if (stage >= 7) g += `<path d="M101 3 L109 9 L49 100 L41 94 Z" fill="${metalHi}" ${st}/><path d="M103 7 L47 95" stroke="#fff" stroke-width="1" opacity=".35"/>
+    <path d="M87 19 L111 35" stroke="${ink}" stroke-width="8" stroke-linecap="round"/><path d="M87 19 L111 35" stroke="${trim}" stroke-width="3.5" stroke-linecap="round"/>`;
+  // pelo de atrás
+  g += `<path d="M36 68 L25 60 L30 52 L17 44 L30 37 L21 22 L39 25 L40 9 L55 19 L64 4 L71 19 L87 10 L86 27 L101 28 L92 41 L103 50 L90 55 L93 65 L84 66 Z" fill="${hair}" ${st}/><path d="M30 46 L22 44 M88 30 L96 29" stroke="${hairHi}" stroke-width="2" stroke-linecap="round"/>`;
   // ---- cuerpo
   g += `<path d="${B}" fill="${body}" ${st}/>`;
   g += `<g clip-path="url(#${id}cb)"><path d="M62 91 L114 91 L114 142 L62 142 Z" fill="#000" opacity=".22"/><path d="M30 120 Q34 130 32 142 M92 118 Q88 130 90 142" stroke="${ink}" stroke-width="1.5" opacity=".45" fill="none"/></g>`;
-  g += `<path d="M38 92 L50 106 L60 97 L70 106 L82 92" fill="${hood}" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>`;
-  if (stage >= 2) g += `<path d="M60 100 L60 142" stroke="${ink}" stroke-width="2.5"/><path d="M60 102 L60 142" stroke="${accent}" stroke-width="1" opacity=".7" stroke-dasharray="3 3"/><path d="M15 112 Q21 97 38 93" stroke="${accent}" stroke-width="2" fill="none" opacity=".75" stroke-linecap="round"/>`;
+  if (stage >= 2) g += `<path d="M60 104 L60 142" stroke="${ink}" stroke-width="2.5"/><path d="M60 106 L60 142" stroke="${accent}" stroke-width="1" opacity=".7" stroke-dasharray="3 3"/><path d="M15 112 Q21 97 38 93" stroke="${accent}" stroke-width="2" fill="none" opacity=".75" stroke-linecap="round"/>`;
   if (stage >= 3) g += `<path d="M28 104 L88 142 L76 142 L24 112 Z" fill="#241c15" ${st}/><rect x="45" y="116" width="8" height="7" rx="1" transform="rotate(33 49 119)" fill="${metalHi}" stroke="${ink}" stroke-width="2"/>`;
-  if (stage >= 4) g += `<path d="M42 102 L78 102 L75 130 L60 138 L45 130 Z" fill="${metal}" ${st}/><path d="M60 104 L60 136" stroke="${metalLo}" stroke-width="2"/><path d="M46 106 L57 106" stroke="${metalHi}" stroke-width="2" stroke-linecap="round"/>`;
-  if (stage >= 5) g += `<path d="M50 110 L56 116 L56 126 M70 110 L64 116 L64 126" stroke="${accent}" stroke-width="2" fill="none" ${glow}/><circle cx="60" cy="118" r="3" fill="${accent}" ${glow}/>`;
-  if (stage >= 3) g += `<path d="M8 122 Q10 96 36 92 L44 108 Q26 110 16 126 Z" fill="${metal}" ${st}/><path d="M13 112 Q18 100 33 96" stroke="${metalHi}" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M14 120 Q24 108 40 105" stroke="${metalLo}" stroke-width="1.5" fill="none"/>`;
-  if (stage >= 4) g += `<path d="M112 122 Q110 96 84 92 L76 108 Q94 110 104 126 Z" fill="${metalLo}" ${st}/><path d="M106 120 Q96 108 80 105" stroke="${ink}" stroke-width="1.5" fill="none" opacity=".6"/>`;
+  if (stage >= 4) g += `<path d="M42 106 L78 106 L75 132 L60 140 L45 132 Z" fill="${metal}" ${st}/><path d="M60 108 L60 138" stroke="${metalLo}" stroke-width="2"/><path d="M46 110 L57 110" stroke="${metalHi}" stroke-width="2" stroke-linecap="round"/>`;
+  if (stage >= 5) g += `<path d="M50 114 L56 120 L56 130 M70 114 L64 120 L64 130" stroke="${accent}" stroke-width="2" fill="none" ${glow}/><circle cx="60" cy="122" r="3" fill="${accent}" ${glow}/>`;
+  if (stage >= 3) g += `<path d="M8 122 Q10 96 36 92 L44 108 Q26 110 16 126 Z" fill="${metal}" ${st}/><path d="M13 112 Q18 100 33 96" stroke="${metalHi}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  if (stage >= 4) g += `<path d="M112 122 Q110 96 84 92 L76 108 Q94 110 104 126 Z" fill="${metalLo}" ${st}/>`;
   if (stage >= 5) g += `<path d="M14 116 L30 100 M106 116 L90 100" stroke="${accent}" stroke-width="2" ${glow}/>`;
-  // ---- capucha
-  if (stage >= 6) g += `<path d="M38 36 L21 5 L46 26 Z" fill="${hood}" ${st}/><path d="M36 31 L24 10" stroke="${hoodHi}" stroke-width="1.5"/><path d="M82 36 L99 5 L74 26 Z" fill="${hood}" ${st}/><path d="M80 33 L95 11" stroke="${trim}" stroke-width="1.5" opacity=".8"/>`;
-  g += `<path d="${H}" fill="${hood}" ${st}/>`;
-  g += `<g clip-path="url(#${id}ch)"><path d="M60 16 Q91 18 93 54 Q94 80 84 96 L74 96 Q85 72 83 52 Q79 26 60 16 Z" fill="#000" opacity=".28"/>
-    <path d="M38 94 Q43 78 38 62 M82 94 Q77 78 82 62" stroke="${ink}" stroke-width="1.5" opacity=".5" fill="none"/></g>
-    <path d="M33 44 Q36 25 54 20" stroke="${hoodHi}" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
-  // ---- rostro
-  g += `<path d="${O}" fill="#120e0b"/><g clip-path="url(#${id}co)">
-    <ellipse cx="60" cy="70" rx="17" ry="23" fill="${skin}"/><path d="M60 46 L80 46 L80 92 L60 92 Q70 74 60 46 Z" fill="${skinLo}" opacity=".55"/>
-    <path d="M52 84 Q60 90 68 84 L70 92 L50 92 Z" fill="${skinLo}"/>
-    <path d="M57 80 L63 80" stroke="#5e3d2c" stroke-width="1.5" stroke-linecap="round"/>
-    <rect x="38" y="30" width="44" height="40" fill="url(#${id}fs)"/>
-    <path d="M40 52 L45 45 L48 55 L52 42 L56 53 L60 40 L64 53 L68 42 L72 55 L75 45 L80 52 L80 32 L40 32 Z" fill="${hair}"/>
-    <path d="M41 92 Q44 82 44 70 M79 92 Q76 82 76 70" stroke="#120e0b" stroke-width="3" opacity=".6" fill="none"/></g>
-    <path d="${O}" fill="none" stroke="${stage >= 4 ? trim : ink}" stroke-width="2.5"/>`;
-  // ---- ojos / visor
-  if (stage >= 2) g += `<rect x="42" y="56" width="36" height="10" rx="2" fill="#0c1514" stroke="${ink}" stroke-width="2"/><rect x="45" y="59" width="30" height="4" fill="${accent}" class="av-eyes" ${glow}/><rect x="46" y="59" width="8" height="1.5" fill="#fff" opacity=".6"/><rect x="76" y="58" width="4" height="6" fill="${metal}" stroke="${ink}" stroke-width="1.5"/>`;
-  else g += `<g class="av-eyes" ${stage ? glow : ''}><path d="M46 58 L56 59.5 L55 63 L47 61.5 Z" fill="${accent}" opacity="${stage ? 1 : .75}"/><path d="M74 58 L64 59.5 L65 63 L73 61.5 Z" fill="${accent}" opacity="${stage ? 1 : .75}"/></g>`;
-  if (stage >= 5) g += `<path d="M45 71 L75 71 L72 88 L48 88 Z" fill="${metal}" stroke="${ink}" stroke-width="2"/><path d="M48 74 L72 74" stroke="${metalHi}" stroke-width="1.5"/><path d="M52 80 L68 80 M54 84 L66 84" stroke="${ink}" stroke-width="1.5"/><path d="M50 78 L52 78" stroke="${accent}" stroke-width="2" ${glow}/>`;
+  // capucha bajada (cuello)
+  g += `<path d="M26 98 Q34 88 46 90 Q60 100 74 90 Q86 88 94 98 Q90 108 74 106 Q60 112 46 106 Q30 108 26 98 Z" fill="${hood}" ${st}/><path d="M32 98 Q40 93 48 96" stroke="${hoodHi}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  // cuello
+  g += `<path d="M53 82 L53 98 Q60 102 67 98 L67 82 Z" fill="${skin}" ${ln}/><path d="M53 86 Q60 94 67 86 L67 92 Q60 98 53 92 Z" fill="${skinSh}"/>`;
+  // ---- cara
+  g += `<path d="M41 60 Q36 58 37 64 Q38 70 43 70 Z" fill="${skin}" ${ln}/><path d="M79 60 Q84 58 83 64 Q82 70 77 70 Z" fill="${skin}" ${ln}/>`;
+  g += `<path d="${F}" fill="${skin}" ${st}/>`;
+  g += `<g clip-path="url(#${id}cf)"><path d="M66 48 L80 48 L80 74 Q74 86 64 92 Q72 76 66 48 Z" fill="${skinSh}"/><path d="M40 44 L80 44 L80 58 L74 54 L68 60 L62 52 L56 60 L50 53 L44 59 L40 54 Z" fill="${skinSh}"/></g>`;
+  // ojos anime
+  const eye = (cx, flip) => {
+    const k = flip ? -1 : 1, x = v => cx + v * k;
+    return `<path d="M${x(-6)} 63 Q${x(-1)} 59.5 ${x(6)} 61.5 L${x(5.5)} 69 Q${x(0)} 71 ${x(-5.5)} 68.5 Z" fill="#fff"/>
+      <ellipse cx="${x(0.6)}" cy="65.4" rx="3.7" ry="4.8" fill="url(#${id}iris)" ${stage >= 8 ? glow : ''}/>
+      <ellipse cx="${x(0.6)}" cy="66" rx="1.7" ry="2.6" fill="${ink}"/>
+      <circle cx="${x(-0.8)}" cy="63.6" r="1.3" fill="#fff"/><circle cx="${x(2)}" cy="67.8" r=".7" fill="#fff"/>
+      <path d="M${x(-7)} 63.5 Q${x(-1)} 58.5 ${x(7)} 61" stroke="${ink}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <path d="M${x(6.5)} 61 L${x(8.5)} 59.8" stroke="${ink}" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M${x(-4.5)} 69.2 Q${x(0)} 70.6 ${x(5)} 69" stroke="${ink}" stroke-width="1" fill="none" opacity=".7"/>`;
+  };
+  g += `<g class="av-eyes">${eye(51, false)}${eye(69, true)}</g>`;
+  g += `<path d="M44 55.5 L56 58" ${ln} stroke-width="2.4"/><path d="M76 55.5 L64 58" ${ln} stroke-width="2.4"/>`;
+  g += `<path d="M60.5 71 L59 75.5 L61.5 75.8" stroke="${skinSh}" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M56 81 Q60 82.2 64.5 80.2" stroke="#8a4c3a" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+  g += `<ellipse cx="47" cy="74" rx="3.2" ry="1.4" fill="#e8907a" opacity=".35"/><ellipse cx="73" cy="74" rx="3.2" ry="1.4" fill="#e8907a" opacity=".25"/>`;
+  if (stage >= 5) g += `<path d="M44 72 L48 75 M76 72 L72 75" stroke="${accent}" stroke-width="1.8" stroke-linecap="round" ${glow}/>`;
+  // flequillo y mechones
+  g += `<path d="M38 62 L34 44 Q36 24 60 22 Q84 24 86 44 L82 62 L78 46 L74 56 L70 42 L66 54 L60 38 L55 54 L50 42 L46 56 L42 46 Z" fill="${hair}"/><path d="M34 46 L38 62 L42 46 L46 56 L50 42 L55 54 L60 38 L66 54 L70 42 L74 56 L78 46 L82 62 L86 46" ${st} fill="none"/>`;
+  g += `<path d="M44 30 Q52 23 62 23" stroke="${hairHi}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M48 36 L52 31 M66 30 L71 35" stroke="${hairHi}" stroke-width="2" stroke-linecap="round"/>`;
+  g += `<path d="M80 40 Q84 46 82 60 L78 46 Z" fill="${hairSh}"/>`;
+  // ---- equipo de cabeza
+  if (stage >= 2) g += `<path d="M78 58 L88 56 L90 66 L80 68 Z" fill="${metal}" ${ln}/><rect x="84" y="59" width="3" height="4" fill="${accent}" ${glow}/><path d="M80 66 Q76 74 70 76" stroke="${metalLo}" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="69.5" cy="76" r="1.6" fill="${accent}"/>`;
+  if (stage >= 6) g += `<path d="M38 34 L24 8 L46 26 Z" fill="${metal}" ${st}/><path d="M36 30 L27 13" stroke="${trim}" stroke-width="1.5"/><path d="M82 34 L96 8 L74 26 Z" fill="${metalLo}" ${st}/>`;
   // ---- bufanda
-  if (stage >= 1) g += `<path d="M78 96 L93 126 L82 130 L70 100 Z" fill="${scarf}" ${st}/><path d="M84 112 L88 110 M86 118 L90 116" stroke="${scarfLo}" stroke-width="2"/><path d="M82 126 L84 133 M87 125 L90 131" stroke="${ink}" stroke-width="2"/>
-    <path d="M32 86 Q60 100 88 86 L90 99 Q60 114 30 99 Z" fill="${scarf}" ${st}/><path d="M34 95 Q60 106 86 95" stroke="${scarfLo}" stroke-width="2" fill="none"/><path d="M40 90 Q50 95 58 96" stroke="#fff" stroke-width="1.5" opacity=".25" fill="none"/>`;
-  // ---- chispas, halo
-  if (stage >= 3) g += `<rect x="12" y="64" width="2" height="2" fill="${accent}" class="av-p"/><rect x="106" y="70" width="2" height="2" fill="${accent}" class="av-p" style="animation-delay:1.1s"/>`;
-  if (stage >= 9) g += `<ellipse cx="60" cy="9" rx="22" ry="5" fill="none" stroke="${trim}" stroke-width="3" ${glow}/>
-    <rect x="10" y="30" width="4" height="4" fill="${trim}" class="av-p"/><rect x="104" y="48" width="4" height="4" fill="${trim}" class="av-p" style="animation-delay:.7s"/><rect x="16" y="76" width="3" height="3" fill="${accent}" class="av-p" style="animation-delay:1.4s"/><rect x="100" y="16" width="3" height="3" fill="${accent}" class="av-p" style="animation-delay:2s"/>`;
+  if (stage >= 1) g += `<path d="M76 98 L92 128 L81 132 L68 103 Z" fill="${scarf}" ${st}/><path d="M82 114 L86 112 M84 120 L88 118" stroke="${scarfLo}" stroke-width="2"/>
+    <path d="M40 92 Q60 104 80 92 L83 104 Q60 117 37 104 Z" fill="${scarf}" ${st}/><path d="M41 100 Q60 110 81 100" stroke="${scarfLo}" stroke-width="2" fill="none"/><path d="M45 96 Q52 100 58 101" stroke="#fff" stroke-width="1.5" opacity=".3" fill="none"/>`;
+  if (stage >= 3) g += `<rect x="12" y="64" width="2" height="2" fill="${accent}" class="av-p"/><rect x="106" y="74" width="2" height="2" fill="${accent}" class="av-p" style="animation-delay:1.1s"/>`;
+  if (stage >= 9) g += `<ellipse cx="60" cy="8" rx="22" ry="5" fill="none" stroke="${trim}" stroke-width="3" ${glow}/>
+    <rect x="10" y="30" width="4" height="4" fill="${trim}" class="av-p"/><rect x="104" y="48" width="4" height="4" fill="${trim}" class="av-p" style="animation-delay:.7s"/><rect x="16" y="80" width="3" height="3" fill="${accent}" class="av-p" style="animation-delay:1.4s"/>`;
   return `<svg viewBox="0 0 120 142" class="avatar-svg ${extra}" aria-label="Protagonista: ${FORMS[stage].name}"><defs>
     <filter id="${id}g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     <linearGradient id="${id}sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2119"/><stop offset="1" stop-color="#14110d"/></linearGradient>
-    <linearGradient id="${id}fs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#120e0b"/><stop offset=".55" stop-color="#120e0b" stop-opacity=".9"/><stop offset="1" stop-color="#120e0b" stop-opacity="0"/></linearGradient>
-    <clipPath id="${id}ch"><path d="${H}"/></clipPath><clipPath id="${id}co"><path d="${O}"/></clipPath><clipPath id="${id}cb"><path d="${B}"/></clipPath>
-    <pattern id="${id}sl" width="4" height="3" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#000" opacity=".14"/></pattern>
+    <linearGradient id="${id}iris" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14100d"/><stop offset=".45" stop-color="${accent}"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>
+    <clipPath id="${id}cf"><path d="${F}"/></clipPath><clipPath id="${id}cb"><path d="${B}"/></clipPath>
+    <pattern id="${id}sl" width="4" height="3" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#000" opacity=".12"/></pattern>
   </defs><g class="av-bg">${bg}</g><g class="av-body">${g}</g><rect width="120" height="142" fill="url(#${id}sl)" pointer-events="none"/></svg>`;
 }
 function myAvatar(lvl = levelInfo(S.xp).lvl, extra = '') {
