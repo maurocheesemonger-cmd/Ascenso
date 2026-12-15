@@ -184,7 +184,7 @@ function defaultState() {
     lastProcessed: null,
     milestonesSeen: [],
     events: [],
-    stats: { habitsDone: 0, perfectDays: 0, reflections: 0, bossHits: 0, bossKills: 0, surprisesDone: 0, penaltiesDone: 0, focusSessions: 0, focusMinutes: 0, breathSessions: 0 },
+    stats: { habitsDone: 0, perfectDays: 0, reflections: 0, bossHits: 0, bossKills: 0, surprisesDone: 0, penaltiesDone: 0, focusSessions: 0, focusMinutes: 0, breathSessions: 0, meditSessions: 0, meditMinutes: 0, workouts: 0, booksDone: 0, journalEntries: 0 },
     achievements: {}, // id -> fecha
     focus: null,      // temporizador en curso { mode, minutes, startAt, endAt, attr, habitId }
   };
@@ -583,7 +583,7 @@ function render() {
   if (!S.startDate) { bar.classList.add('hidden'); app.innerHTML = renderOnboarding(); return; }
   bar.classList.remove('hidden');
   bar.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.tab === ui.tab));
-  app.innerHTML = { missions: renderMissions, bosses: renderBosses, focus: renderFocus, progress: renderProgress, system: renderSystem }[ui.tab]();
+  app.innerHTML = { missions: renderMissions, bosses: renderBosses, focus: renderTools, progress: renderProgress, system: renderSystem }[ui.tab]();
 }
 
 function statusPanel() {
@@ -845,6 +845,10 @@ const ACHIEVEMENTS = [
   { id: 'focus1', icon: '◷', name: 'Primera inmersión', desc: 'Termina una sesión de foco.', xp: 25, goal: 1, m: s => s.stats.focusSessions },
   { id: 'focus600', icon: '◷', name: 'Diez horas de foco', desc: 'Acumula 600 minutos de foco.', xp: 200, goal: 600, m: s => s.stats.focusMinutes },
   { id: 'breath5', icon: '◯', name: 'Pulmones de acero', desc: 'Haz 5 sesiones de respiración.', xp: 50, goal: 5, m: s => s.stats.breathSessions },
+  { id: 'medit60', icon: '☯', name: 'Mente en calma', desc: 'Acumula 60 minutos de meditación.', xp: 80, goal: 60, m: s => s.stats.meditMinutes },
+  { id: 'workout10', icon: '🏋', name: 'Hierro', desc: 'Registra 10 entrenos.', xp: 120, goal: 10, m: s => s.stats.workouts },
+  { id: 'book1', icon: '▤', name: 'Primer libro', desc: 'Termina un libro.', xp: 100, goal: 1, m: s => s.stats.booksDone },
+  { id: 'journal10', icon: '✎', name: 'Diario de a bordo', desc: 'Escribe 10 entradas en el diario.', xp: 60, goal: 10, m: s => s.stats.journalEntries },
   { id: 'lvl5', icon: 'D', name: 'Rango D', desc: 'Llega al nivel 5.', xp: 50, goal: 5, m: s => levelInfo(s.xp).lvl },
   { id: 'lvl10', icon: 'C', name: 'Rango C', desc: 'Llega al nivel 10.', xp: 100, goal: 10, m: s => levelInfo(s.xp).lvl },
   { id: 'day33', icon: '▲', name: 'Medio camino', desc: 'Llega al día 33 del programa.', xp: 150, goal: 33, m: () => programDay() },
@@ -901,7 +905,7 @@ function beep(times = 3) {
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };
 const RING_C = 2 * Math.PI * 88;
 
-function renderFocus() {
+function focusSection() {
   const f = S.focus;
   const L = S.log[today()] || {};
   let html = '';
@@ -932,6 +936,10 @@ function renderFocus() {
       <button class="btn block" style="margin-top:14px" data-act="focus-start">▶ Empezar ${min} min</button>
       <p class="muted small" style="margin-bottom:0">Hoy: ${L.focusMin || 0} min · Total: ${S.stats.focusMinutes} min en ${S.stats.focusSessions} sesiones</p></div>`;
   }
+  return html;
+}
+function breathSection() {
+  let html = '';
   const p = ui.breath || 'box';
   html += `<div class="panel purple"><p class="sys-title">Respiración guiada</p>
     <p class="muted" style="margin-top:0">Para bajar revoluciones antes de entrenar, trabajar o dormir. +${BREATH_XP} XP · Espíritu +1.</p>
@@ -990,16 +998,7 @@ function finishFocus() {
   gainXP(f.minutes, f.attr, pts, true);
   addEvent(`Sesión de foco: ${f.minutes} min (+${f.minutes} XP)`, 'up');
   let extra = '';
-  const h = f.habitId && S.habits.find(x => x.id === f.habitId);
-  if (h && !L.done[h.id] && activeHabits(today()).some(x => x.id === h.id)) {
-    if (h.target && h.unit === 'min') {
-      addProgress(h.id, f.minutes);
-      extra = `<p>+${f.minutes} min en <b>${esc(h.name)}</b>${L.done[h.id] ? ' ✓' : ''}</p>`;
-    } else {
-      extra = `<p>Misión completada: <b>${esc(h.name)}</b></p>`;
-      toggleHabit(h.id); // guarda y pinta
-    }
-  }
+  extra = creditHabit(f.habitId, f.minutes);
   systemModal('SESIÓN DE FOCO COMPLETADA', `<div class="big">${f.minutes} min</div>${extra}<p class="xp-chip">+${f.minutes} XP · ${ATTRS[f.attr].name} +${pts}</p>`);
   save(); render();
 }
@@ -1060,6 +1059,239 @@ function stopBreath(completed) {
     addEvent('Sesión de respiración completada', 'up');
     save(); render();
   }
+}
+
+/* ======================= Herramientas ======================= */
+const TOOLS = [
+  { k: 'focus', name: 'Foco', icon: '◷', color: 'var(--orange)' },
+  { k: 'medit', name: 'Meditar', icon: '☯', color: 'var(--violet)' },
+  { k: 'breath', name: 'Respirar', icon: '◯', color: 'var(--teal)' },
+  { k: 'workout', name: 'Entreno', icon: '⚔', color: 'var(--moss)' },
+  { k: 'read', name: 'Lectura', icon: '▤', color: 'var(--amber)' },
+  { k: 'journal', name: 'Diario', icon: '✎', color: 'var(--rose)' },
+];
+function renderTools() {
+  const tool = ui.tool || 'focus';
+  const live = { focus: S.focus && ['work', 'break'].includes(S.focus.mode), medit: !!S.medit, workout: !!S.workout };
+  const grid = `<div class="tools">${TOOLS.map(t => `<button class="tool ${tool === t.k ? 'on' : ''}" data-act="tool" data-t="${t.k}" style="--tc:${t.color}"><span class="ticon">${t.icon}</span><span>${t.name}</span>${live[t.k] ? '<i class="live"></i>' : ''}</button>`).join('')}</div>`;
+  const body = { focus: focusSection, medit: meditSection, breath: breathSection, workout: workoutSection, read: readSection, journal: journalSection }[tool]();
+  return `<div class="dayhead" style="font-size:34px">HERRAMIENTAS</div>${grid}${body}`;
+}
+function tickTools() { tickMedit(); tickRest(); }
+/** Aplica minutos u otra cantidad a una misión elegida: suma progreso si es medible, o la completa. */
+function creditHabit(habitId, amount, unit = 'min') {
+  const h = habitId && S.habits.find(x => x.id === habitId);
+  const L = dayLog(today());
+  if (!h || L.done[h.id] || !activeHabits(today()).some(x => x.id === h.id)) return '';
+  if (h.target && h.unit === unit) {
+    addProgress(h.id, amount);
+    return `<p>+${amount} ${esc(unit)} en <b>${esc(h.name)}</b>${dayLog(today()).done[h.id] ? ' ✓' : ''}</p>`;
+  }
+  toggleHabit(h.id);
+  return `<p>Misión completada: <b>${esc(h.name)}</b></p>`;
+}
+function habitSelect(id, filter = () => true) {
+  const t = today(); const L = S.log[t] || { done: {} };
+  const pending = activeHabits(t).filter(h => !L.done[h.id] && filter(h));
+  return `<select class="input" id="${id}"><option value="">Ninguna</option>${pending.map(h => `<option value="${h.id}">${esc(h.name)}${h.target ? ` (${h.target} ${esc(h.unit)})` : ''}</option>`).join('')}</select>`;
+}
+
+// --- Meditación
+const MEDIT_PRESETS = [5, 10, 15, 20, 30];
+function meditSection() {
+  const m = S.medit;
+  if (m) {
+    const total = m.endAt - m.startAt, left = m.endAt - Date.now();
+    return `<div class="panel purple"><p class="sys-title">Meditando</p>
+      <div class="ring-wrap"><svg viewBox="0 0 200 200" class="ring"><circle cx="100" cy="100" r="88" class="ring-bg"/>
+      <circle cx="100" cy="100" r="88" class="ring-fg break" id="medit-ring" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C * (1 - Math.min(1, (total - left) / total))}"/></svg>
+      <div class="ring-time" id="medit-time">${mmss(left)}</div></div>
+      <p class="muted" style="text-align:center">Siéntate cómodo, cierra los ojos y vuelve a la respiración cada vez que te distraigas. Sonará una campana al final.</p>
+      <button class="btn ghost block" data-act="medit-cancel">Parar sin guardar</button></div>`;
+  }
+  const min = ui.meditMin || 10;
+  return `<div class="panel purple"><p class="sys-title">Meditación</p>
+    <p class="muted" style="margin-top:0">Temporizador silencioso con campana al empezar y al acabar. 1 XP por minuto · Espíritu.</p>
+    <label class="f">Duración</label><div class="chips">${MEDIT_PRESETS.map(x => `<button class="chip ${x === min ? 'on' : ''}" data-act="medit-preset" data-min="${x}">${x} min</button>`).join('')}</div>
+    <label class="f">Sumar a la misión (opcional)</label>${habitSelect('m-habit')}
+    <button class="btn block" style="margin-top:14px" data-act="medit-start">☯ Empezar ${min} min</button>
+    <p class="muted small" style="margin-bottom:0">Total: ${S.stats.meditMinutes} min en ${S.stats.meditSessions} sesiones</p></div>`;
+}
+function startMedit() {
+  unlockAudio(); beep(1);
+  const min = ui.meditMin || 10, now = Date.now();
+  S.medit = { minutes: min, startAt: now, endAt: now + min * 60000, habitId: document.getElementById('m-habit')?.value || '' };
+  save(); render();
+}
+function tickMedit() {
+  const m = S.medit;
+  if (!m) return;
+  const left = m.endAt - Date.now();
+  if (left <= 0) {
+    S.medit = null; beep(2);
+    S.stats.meditSessions++; S.stats.meditMinutes += m.minutes;
+    const L = dayLog(today()); L.meditMin = (L.meditMin || 0) + m.minutes;
+    const pts = Math.max(1, Math.round(m.minutes / 10));
+    gainXP(m.minutes, 'espiritu', pts, true);
+    addEvent(`Meditación: ${m.minutes} min`, 'up');
+    const extra = creditHabit(m.habitId, m.minutes);
+    systemModal('MEDITACIÓN COMPLETADA', `<div class="big">${m.minutes} min</div>${extra}<p class="xp-chip">+${m.minutes} XP · Espíritu +${pts}</p>`, 'purple');
+    save(); render(); return;
+  }
+  const el = document.getElementById('medit-time'); if (el) el.textContent = mmss(left);
+  const ring = document.getElementById('medit-ring'); if (ring) ring.setAttribute('stroke-dashoffset', RING_C * (1 - (m.endAt - m.startAt - left) / (m.endAt - m.startAt)));
+}
+
+// --- Entreno
+const elapsed = ms => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600) ? Math.floor(s / 3600) + ':' : ''}${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; };
+function workoutSection() {
+  const w = S.workout;
+  const names = [...new Set((S.workouts || []).flatMap(x => x.exercises.map(e => e.name)))];
+  if (!w) {
+    const hist = (S.workouts || []).slice(0, 6).map(x => `<div class="log-item">⚔ ${fmtDate(x.date)} · ${x.minutes} min · ${x.exercises.length} ejercicios · ${x.exercises.reduce((a, e) => a + e.sets.length, 0)} series</div>`).join('') || '<p class="muted small">Aún no has registrado entrenos.</p>';
+    return `<div class="panel"><p class="sys-title">Entreno</p>
+      <p class="muted" style="margin-top:0">Registra ejercicios y series, con cronómetro de descanso. Da XP de Cuerpo según la duración y las series.</p>
+      <button class="btn block" data-act="wo-start">▶ Empezar entreno</button></div>
+      <div class="panel"><p class="sys-title">Historial</p>${hist}</div>`;
+  }
+  const restLeft = w.restEnd ? w.restEnd - Date.now() : 0;
+  const ex = w.exercises.map((e, i) => `<div class="ex"><div class="row between"><b>${esc(e.name)}</b><span class="muted small">${e.sets.length} series</span></div>
+      ${e.sets.map((st, j) => `<div class="set"><span>${j + 1}</span><span>${st.reps} reps${st.kg ? ` × ${st.kg} kg` : ''}</span><button class="skip-link" style="position:static" data-act="wo-del-set" data-i="${i}" data-j="${j}">✕</button></div>`).join('')}
+      <div class="row" style="margin-top:6px"><input class="input" id="reps-${i}" type="number" inputmode="numeric" placeholder="reps" value="${e.sets.at(-1)?.reps || ''}">
+      <input class="input" id="kg-${i}" type="number" inputmode="decimal" placeholder="kg" value="${e.sets.at(-1)?.kg || ''}">
+      <button class="btn" data-act="wo-add-set" data-i="${i}">＋ Serie</button></div></div>`).join('');
+  return `<div class="panel" style="border-left:6px solid var(--moss)"><div class="row between"><p class="sys-title">Entreno en curso</p><span class="timer" id="wo-time">${elapsed(Date.now() - w.startAt)}</span></div>
+      <div class="rest ${restLeft > 0 ? 'on' : ''}"><span>Descanso</span><b id="rest-time">${restLeft > 0 ? mmss(restLeft) : '--:--'}</b>
+      ${[60, 90, 120].map(x => `<button class="btn sm ghost" data-act="wo-rest" data-s="${x}">${x}s</button>`).join('')}</div>
+      ${ex || '<p class="muted">Añade tu primer ejercicio.</p>'}
+      <div class="row" style="margin-top:10px"><input class="input grow" id="ex-name" list="ex-names" placeholder="Ejercicio (ej: Sentadilla)"><datalist id="ex-names">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+      <button class="btn" data-act="wo-add-ex">＋</button></div>
+      <label class="f">Sumar a la misión (opcional)</label>${habitSelect('w-habit', h => h.attr === 'cuerpo' || h.unit === 'min')}
+      <div class="row" style="margin-top:14px"><button class="btn ghost" data-act="wo-cancel">Descartar</button><button class="btn grow" data-act="wo-finish">✓ Terminar entreno</button></div></div>`;
+}
+function addExercise() {
+  const name = document.getElementById('ex-name').value.trim();
+  if (!name) { toast('Escribe el ejercicio', true); return; }
+  S.workout.exercises.push({ name, sets: [] }); save(); render();
+}
+function addSet(i) {
+  const reps = Math.round(+document.getElementById(`reps-${i}`).value || 0);
+  const kg = +document.getElementById(`kg-${i}`).value || 0;
+  if (!reps) { toast('Pon las repeticiones', true); return; }
+  S.workout.exercises[i].sets.push({ reps, kg });
+  S.workout.restEnd = Date.now() + 90000; S.workout.restBeeped = false; // descanso automático
+  save(); render();
+}
+function tickRest() {
+  const w = S.workout;
+  if (!w) return;
+  const el = document.getElementById('wo-time'); if (el) el.textContent = elapsed(Date.now() - w.startAt);
+  if (!w.restEnd) return;
+  const left = w.restEnd - Date.now();
+  const r = document.getElementById('rest-time');
+  if (left <= 0) {
+    if (!w.restBeeped) { w.restBeeped = true; beep(2); toast('¡Descanso terminado! Siguiente serie.'); }
+    if (r) { r.textContent = '--:--'; r.parentElement.classList.remove('on'); }
+    return;
+  }
+  if (r) r.textContent = mmss(left);
+}
+function finishWorkout() {
+  const w = S.workout;
+  const sets = w.exercises.reduce((a, e) => a + e.sets.length, 0);
+  if (!sets) { toast('Registra al menos una serie', true); return; }
+  const minutes = Math.max(1, Math.round((Date.now() - w.startAt) / 60000));
+  const xp = Math.min(150, Math.round(minutes * 0.8) + sets * 2);
+  const pts = Math.max(1, Math.round(minutes / 20));
+  const habitId = document.getElementById('w-habit')?.value || '';
+  (S.workouts ||= []).unshift({ date: today(), minutes, exercises: w.exercises.filter(e => e.sets.length) });
+  S.workouts = S.workouts.slice(0, 200);
+  S.workout = null;
+  S.stats.workouts++;
+  const L = dayLog(today()); L.workoutMin = (L.workoutMin || 0) + minutes;
+  gainXP(xp, 'cuerpo', pts, true);
+  addEvent(`Entreno: ${minutes} min, ${sets} series`, 'up');
+  const extra = creditHabit(habitId, minutes);
+  systemModal('ENTRENO COMPLETADO', `<div class="big">${minutes} min</div><p>${sets} series</p>${extra}<p class="xp-chip">+${xp} XP · Cuerpo +${pts}</p>`);
+  save(); render();
+}
+
+// --- Lectura
+function readSection() {
+  const books = S.books || [];
+  const cur = books.find(b => !b.finishedAt);
+  const L = S.log[today()] || {};
+  const done = books.filter(b => b.finishedAt).map(b => `<div class="log-item">📖 ${esc(b.title)} <span class="muted">· ${b.total} págs · terminado ${fmtDate(b.finishedAt)}</span></div>`).join('');
+  const add = `<label class="f">${cur ? 'Siguiente libro' : 'Libro actual'}</label>
+    <input class="input" id="b-title" placeholder="Título"><div class="row" style="margin-top:6px"><input class="input grow" id="b-author" placeholder="Autor (opcional)"><input class="input" id="b-total" type="number" inputmode="numeric" placeholder="Págs." style="width:30%"></div>
+    <button class="btn ghost block" style="margin-top:8px" data-act="book-add">＋ Añadir libro</button>`;
+  if (!cur) return `<div class="panel"><p class="sys-title">Lectura</p><p class="muted" style="margin-top:0">Lleva tu libro actual y las páginas que lees cada día. Suma a tu misión de leer.</p>${add}</div>${done ? `<div class="panel gold"><p class="sys-title">Terminados</p>${done}</div>` : ''}`;
+  const pct = cur.total ? Math.min(100, cur.page / cur.total * 100) : 0;
+  return `<div class="panel" style="border-left:6px solid var(--amber)"><p class="sys-title">Leyendo</p>
+      <div class="book-title">${esc(cur.title)}</div>${cur.author ? `<div class="muted">${esc(cur.author)}</div>` : ''}
+      <div class="hbar" style="margin-top:12px"><i style="width:${pct}%;background:var(--amber)"></i></div>
+      <div class="row between muted small"><span>Página ${cur.page}${cur.total ? ` de ${cur.total}` : ''}</span><span>${Math.round(pct)}%</span></div>
+      <label class="f">Páginas leídas ahora</label>
+      <div class="row"><input class="input grow" id="b-pages" type="number" inputmode="numeric" placeholder="Ej: 12"><button class="btn" data-act="book-read">Registrar</button></div>
+      <p class="muted small">Hoy: ${L.readPages || 0} páginas · 1 XP por página (máx. 60 al día) · Se suma a tu misión de leer.</p>
+      <button class="btn ghost block sm" data-act="book-finish">✓ He terminado el libro</button></div>
+    ${done ? `<div class="panel gold"><p class="sys-title">Terminados</p>${done}</div>` : ''}`;
+}
+function addBook() {
+  const title = document.getElementById('b-title').value.trim();
+  if (!title) { toast('Escribe el título', true); return; }
+  (S.books ||= []).push({ id: uid(), title, author: document.getElementById('b-author').value.trim(), total: Math.round(+document.getElementById('b-total').value || 0), page: 0, startedAt: today(), finishedAt: null });
+  save(); render();
+}
+function readPages() {
+  const n = Math.round(+document.getElementById('b-pages').value || 0);
+  const cur = (S.books || []).find(b => !b.finishedAt);
+  if (!cur || n <= 0) { toast('Pon cuántas páginas', true); return; }
+  cur.page = cur.total ? Math.min(cur.total, cur.page + n) : cur.page + n;
+  const L = dayLog(today());
+  const before = L.readPages || 0;
+  L.readPages = before + n;
+  const xp = Math.max(0, Math.min(60, L.readPages) - Math.min(60, before));
+  const pts = Math.floor(L.readPages / 10) - Math.floor(before / 10);
+  if (xp) gainXP(xp, 'mente', pts); else toast(`+${n} páginas`);
+  const h = activeHabits(today()).find(x => x.target && /p[aá]g/i.test(x.unit || '') && !L.done[x.id]);
+  if (h) addProgress(h.id, n);
+  if (cur.total && cur.page >= cur.total) finishBook();
+  else { save(); render(); }
+}
+function finishBook() {
+  const cur = (S.books || []).find(b => !b.finishedAt);
+  if (!cur) return;
+  cur.finishedAt = today(); if (!cur.total) cur.total = cur.page;
+  S.stats.booksDone++;
+  gainXP(100, 'mente', 5, true);
+  addEvent(`Libro terminado: ${cur.title}`, 'up');
+  systemModal('LIBRO TERMINADO', `<div class="big">📖</div><p><b>${esc(cur.title)}</b></p><p class="xp-chip">+100 XP · Mente +5</p>`, 'gold');
+  save(); render();
+}
+
+// --- Diario
+const MOODS = ['😞', '🙁', '😐', '🙂', '😄'];
+function journalSection() {
+  const entries = (S.journal || []).slice(0, 40);
+  const list = entries.map(j => `<div class="jentry"><div class="row between"><span class="muted small">${fmtDate(j.date)} · ${new Date(j.ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} ${j.mood ? MOODS[j.mood - 1] : ''}</span><button class="skip-link" style="position:static" data-act="journal-del" data-id="${j.id}">borrar</button></div><div class="jtext">${esc(j.text)}</div></div>`).join('') || '<p class="muted small">Tu diario está vacío.</p>';
+  const L = S.log[today()] || {};
+  return `<div class="panel purple" style="border-left:6px solid var(--rose)"><p class="sys-title">Diario</p>
+      <p class="muted" style="margin-top:0">Escribe lo que quieras: lo que pasó, lo que sientes, lo que aprendiste. Es privado y se queda en tu iPhone.</p>
+      <div class="row" style="gap:6px;margin-bottom:8px">${MOODS.map((m, i) => `<button class="mood ${ui.mood === i + 1 ? 'on' : ''}" data-act="journal-mood" data-m="${i + 1}">${m}</button>`).join('')}</div>
+      <textarea class="input" id="j-text" style="min-height:120px" placeholder="Hoy..."></textarea>
+      <div class="row between" style="margin-top:8px"><span class="muted small">${L.journalXP ? 'XP de hoy ya ganado' : '+10 XP · Espíritu +1 (1ª entrada del día)'}</span><button class="btn" data-act="journal-save">Guardar</button></div></div>
+    <div class="panel"><p class="sys-title">Entradas</p>${list}</div>`;
+}
+function saveJournal() {
+  const text = document.getElementById('j-text').value.trim();
+  if (!text) { toast('Escribe algo primero', true); return; }
+  (S.journal ||= []).unshift({ id: uid(), date: today(), ts: Date.now(), text, mood: ui.mood || null });
+  ui.mood = null;
+  S.stats.journalEntries++;
+  const L = dayLog(today());
+  if (!L.journalXP) { L.journalXP = true; gainXP(10, 'espiritu', 1); } else toast('Entrada guardada');
+  save(); render();
 }
 
 /* ======================= Clase de cazador ======================= */
@@ -1373,6 +1605,23 @@ document.addEventListener('click', e => {
     case 'breath-start': startBreath(); break;
     case 'breath-stop': stopBreath(false); break;
     case 'open-ach': openAchievement(el.dataset.id); break;
+    case 'tool': ui.tool = el.dataset.t; render(); window.scrollTo(0, 0); break;
+    case 'medit-preset': ui.meditMin = +el.dataset.min; render(); break;
+    case 'medit-start': startMedit(); break;
+    case 'medit-cancel': S.medit = null; save(); render(); break;
+    case 'wo-start': S.workout = { startAt: Date.now(), exercises: [] }; unlockAudio(); save(); render(); break;
+    case 'wo-add-ex': addExercise(); break;
+    case 'wo-add-set': addSet(+el.dataset.i); break;
+    case 'wo-del-set': S.workout.exercises[+el.dataset.i].sets.splice(+el.dataset.j, 1); save(); render(); break;
+    case 'wo-rest': unlockAudio(); S.workout.restEnd = Date.now() + (+el.dataset.s) * 1000; S.workout.restBeeped = false; save(); render(); break;
+    case 'wo-finish': finishWorkout(); break;
+    case 'wo-cancel': confirmModal('Descartar entreno', 'Se borrará el entreno en curso sin dar XP.', () => { S.workout = null; save(); render(); }, 'Descartar'); break;
+    case 'book-add': addBook(); break;
+    case 'book-read': readPages(); break;
+    case 'book-finish': finishBook(); break;
+    case 'journal-save': saveJournal(); break;
+    case 'journal-mood': ui.mood = +el.dataset.m; document.querySelectorAll('.mood').forEach(x => x.classList.toggle('on', x === el)); break;
+    case 'journal-del': confirmModal('Borrar entrada', 'La entrada se eliminará del diario.', () => { S.journal = S.journal.filter(j => j.id !== id); save(); render(); }, 'Borrar'); break;
     case 'habit': toggleHabit(id); break;
     case 'prog': addProgress(id, +el.dataset.d); break;
     case 'skip': skipHabit(id); break;
@@ -1455,11 +1704,13 @@ setInterval(() => {
   const el = document.getElementById('sp-timer');
   if (el) el.textContent = timeLeft();
   tickFocus();
+  tickTools();
 }, 1000);
 
 /* ======================= Inicio ======================= */
 processDays();
 tickFocus();
+tickTools();
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
