@@ -297,3 +297,26 @@ select.input { -webkit-appearance: none; appearance: none; background-image: lin
 .tier { font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 3px 7px; border: 2px solid var(--ink); border-radius: 2px; margin-bottom: 12px; color: var(--ink); }
 .tier.t1 { background: var(--moss); } .tier.t2 { background: var(--teal); } .tier.t3 { background: var(--orange); } .tier.t4 { background: var(--bad); }
 .boss-link { font-family: var(--mono); font-size: 12px; background: #3a1d17; border: 2px solid var(--ink); padding: 7px 10px; margin-bottom: 8px; color: #f2b3a4; }
+
+/* ---------- Misiones v2 ---------- */
+.tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.tab { flex: 1; padding: 8px 4px; background: var(--card2); border: 2px solid var(--ink); border-radius: 3px; font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.tab b { margin-left: 3px; color: var(--text); }
+.tab.on { background: var(--text); color: var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+.tab.on b { color: var(--ink); }
+.tab.add { flex: 0 0 42px; font-size: 18px; color: var(--text); }
+.mission-card { position: relative; background: var(--card2); border: 2px solid var(--ink); border-radius: 3px; margin-bottom: 10px; box-shadow: 3px 3px 0 var(--ink); border-left-width: 6px; }
+.mission-card.a-cuerpo { border-left-color: var(--moss); } .mission-card.a-mente { border-left-color: var(--teal); }
+.mission-card.a-disciplina { border-left-color: var(--amber); } .mission-card.a-espiritu { border-left-color: var(--violet); }
+.mission-card.a-oficio { border-left-color: var(--rose); }
+.mission-card .mission { border: 0; background: none; margin: 0; }
+.mission-card.done { background: #1c1813; box-shadow: none; }
+.mission-card.done .check { background: var(--amber); border-color: var(--ink); color: var(--ink); }
+.mission-card.done .m-name { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; }
+.streak { display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 700; background: #3a2417; color: #f0a36e; border: 2px solid var(--ink); padding: 1px 6px; margin-bottom: 5px; }
+.m-prog { display: flex; align-items: center; gap: 6px; padding: 0 12px 12px 54px; }
+.mini-bar { flex: 1; height: 8px; background: #3a3128; border: 2px solid var(--ink); }
+.mini-bar i { display: block; height: 100%; background: var(--amber); transition: width .3s; }
+.m-prog .btn { padding: 5px 9px; }
+.skip-link { position: absolute; top: 6px; right: 8px; background: none; border: 0; font-family: var(--mono); font-size: 10px; color: #6d6252; text-decoration: underline; cursor: pointer; }
+.mission-card .xp-chip { align-self: flex-end; }

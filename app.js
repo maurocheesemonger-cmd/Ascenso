@@ -31,12 +31,12 @@ const RANKS = [
 ];
 
 const PRESET_HABITS = [
-  { name: 'Entrenar 30 min', attr: 'cuerpo', diff: 2 },
-  { name: 'Leer 20 páginas', attr: 'mente', diff: 2 },
+  { name: 'Entrenar 30 min', attr: 'cuerpo', diff: 2, target: 30, unit: 'min' },
+  { name: 'Leer 20 páginas', attr: 'mente', diff: 2, target: 20, unit: 'páginas' },
   { name: 'Levantarme antes de las 7:00', attr: 'disciplina', diff: 2 },
-  { name: 'Meditar 10 min', attr: 'espiritu', diff: 1 },
+  { name: 'Meditar 10 min', attr: 'espiritu', diff: 1, target: 10, unit: 'min' },
   { name: '1 hora de trabajo profundo', attr: 'oficio', diff: 3 },
-  { name: 'Beber 2 litros de agua', attr: 'cuerpo', diff: 1 },
+  { name: 'Beber 8 vasos de agua', attr: 'cuerpo', diff: 1, target: 8, unit: 'vasos' },
   { name: 'Sin redes hasta las 12:00', attr: 'disciplina', diff: 2 },
   { name: 'Escribir en el diario', attr: 'espiritu', diff: 1 },
   { name: 'Crear contenido', attr: 'oficio', diff: 2 },
@@ -260,6 +260,38 @@ function gainXP(amount, attr, pts = 0, silent = false) {
 const dayMatches = (h, d) => !h.days || h.days.length === 0 || h.days.includes(parseDate(d).getDay());
 const activeHabits = d => S.habits.filter(h => h.createdAt <= d && (!h.archivedAt || h.archivedAt > d) && dayMatches(h, d));
 const dayLog = d => (S.log[d] ||= { done: {} });
+/** Misiones que cuentan para el día: diarias/por días, no semanales y no omitidas. */
+const requiredHabits = d => { const L = S.log[d] || {}; return activeHabits(d).filter(h => !h.perWeek && !L.skipped?.[h.id]); };
+const SKIPS_PER_WEEK = 1;
+function skipsThisWeek(t = today()) {
+  const ws = weekStart(t); let n = 0;
+  for (let i = 0; i < 7; i++) n += Object.keys(S.log[addDays(ws, i)]?.skipped || {}).length;
+  return n;
+}
+/** Veces completada una misión semanal en la semana de d (hasta d incluido). */
+function weekCount(h, d) {
+  const ws = weekStart(d); let n = 0;
+  for (let x = ws; x <= d; x = addDays(x, 1)) if (S.log[x]?.done?.[h.id]) n++;
+  return n;
+}
+/** Racha por misión: días seguidos cumplidos (diarias) o semanas seguidas con el objetivo (semanales). */
+function habitStreak(h) {
+  const t = today();
+  if (h.perWeek) {
+    let n = weekCount(h, t) >= h.perWeek ? 1 : 0;
+    for (let ws = addDays(weekStart(t), -7); ws >= weekStart(h.createdAt); ws = addDays(ws, -7)) {
+      if (weekCount(h, addDays(ws, 6)) >= h.perWeek) n++; else break;
+    }
+    return { n, unit: 'sem' };
+  }
+  let n = S.log[t]?.done?.[h.id] ? 1 : 0;
+  for (let d = addDays(t, -1); d >= h.createdAt; d = addDays(d, -1)) {
+    if (!dayMatches(h, d) || S.log[d]?.skipped?.[h.id]) continue;
+    if (S.log[d]?.done?.[h.id]) n++; else break;
+  }
+  return { n, unit: 'd' };
+}
+const stepFor = h => h.target <= 20 ? 1 : h.target <= 60 ? 5 : h.target <= 500 ? 10 : 500;
 
 /** Cierra los días pasados que aún no se han procesado: rachas, Modo Duro y misión sorpresa. */
 function processDays() {
@@ -269,7 +301,7 @@ function processDays() {
   let d = S.lastProcessed ? addDays(S.lastProcessed, 1) : S.startDate;
   let missedRecently = false;
   while (d <= yesterday) {
-    const hs = activeHabits(d);
+    const hs = requiredHabits(d);
     const L = dayLog(d);
     const doneCount = hs.filter(h => L.done[h.id]).length;
     const penaltyPending = L.penalty && !L.penalty.done;
@@ -291,6 +323,20 @@ function processDays() {
             addEvent(`[MODO DURO] −${lost} XP por misiones incompletas (${fmtDate(d)})`, 'down');
           }
           if (diffDays(d, t) <= 2) missedRecently = true;
+        }
+      }
+    }
+    // Misiones semanales: se evalúan al cerrar el domingo
+    if (parseDate(d).getDay() === 0) {
+      const ws = weekStart(d);
+      for (const h of S.habits.filter(x => x.perWeek && x.createdAt <= d && (!x.archivedAt || x.archivedAt > ws))) {
+        const daysActive = diffDays(h.createdAt > ws ? h.createdAt : ws, d) + 1;
+        const need = Math.ceil(h.perWeek * Math.min(7, daysActive) / 7);
+        const got = weekCount(h, d);
+        if (got < need && S.settings.hardMode) {
+          const lost = (need - got) * DIFFS[h.diff].xp;
+          gainXP(-lost, null, 0, true);
+          addEvent(`[MODO DURO] −${lost} XP: «${h.name}» ${got}/${need} esta semana`, 'down');
         }
       }
     }
@@ -380,28 +426,60 @@ function checkMilestones() {
 }
 
 /* ======================= Acciones ======================= */
-function toggleHabit(id) {
+/** Marca o desmarca una misión de hoy como completada (XP, atributos y aviso de día perfecto). */
+function setHabitDone(h, done) {
   const t = today();
-  const h = S.habits.find(x => x.id === id);
-  if (!h) return;
   const L = dayLog(t);
   const d = DIFFS[h.diff];
-  if (L.done[id]) {
-    delete L.done[id];
+  if (!done && L.done[h.id]) {
+    delete L.done[h.id];
     S.stats.habitsDone = Math.max(0, S.stats.habitsDone - 1);
     gainXP(-d.xp, h.attr, -d.pts);
-  } else {
-    L.done[id] = true;
+  } else if (done && !L.done[h.id]) {
+    L.done[h.id] = true;
+    if (L.skipped) delete L.skipped[h.id];
     S.stats.habitsDone++;
     gainXP(d.xp, h.attr, d.pts);
-    const hs = activeHabits(t);
-    if (hs.every(x => L.done[x.id]) && !L.allDoneAnnounced) {
+    const hs = requiredHabits(t);
+    if (hs.length && hs.every(x => L.done[x.id]) && !L.allDoneAnnounced) {
       L.allDoneAnnounced = true;
       S.stats.perfectDays++;
       addEvent('Misiones diarias completadas', 'up');
       setTimeout(() => systemModal('MISIÓN DIARIA COMPLETADA', `<div class="big">✓</div><p>Has completado todas las misiones de hoy.</p><p class="muted">Racha actual: ${S.streak} días + hoy</p>`), 250);
     }
   }
+}
+function toggleHabit(id) {
+  const h = S.habits.find(x => x.id === id);
+  if (!h) return;
+  const L = dayLog(today());
+  if (h.target) {
+    L.prog ||= {};
+    L.prog[id] = L.done[id] ? 0 : h.target;
+  }
+  setHabitDone(h, !L.done[id]);
+  save(); render();
+}
+/** Suma progreso a una misión medible (páginas, minutos...). */
+function addProgress(id, delta) {
+  const h = S.habits.find(x => x.id === id);
+  if (!h || !h.target) return;
+  const L = dayLog(today());
+  L.prog ||= {};
+  L.prog[id] = Math.max(0, Math.min(h.target * 10, (L.prog[id] || 0) + delta));
+  setHabitDone(h, L.prog[id] >= h.target);
+  save(); render();
+}
+function skipHabit(id) {
+  const L = dayLog(today());
+  if (skipsThisWeek() >= SKIPS_PER_WEEK) { toast(`Solo puedes omitir ${SKIPS_PER_WEEK} misión por semana`, true); return; }
+  (L.skipped ||= {})[id] = true;
+  addEvent(`Misión omitida: ${S.habits.find(x => x.id === id)?.name || ''}`);
+  save(); render();
+}
+function unskipHabit(id) {
+  const L = dayLog(today());
+  if (L.skipped) delete L.skipped[id];
   save(); render();
 }
 function completePenalty() {
@@ -534,8 +612,6 @@ function statusPanel() {
 function renderMissions() {
   const t = today();
   const L = S.log[t] || { done: {} };
-  const hs = activeHabits(t);
-  const done = hs.filter(h => L.done[h.id]).length;
   const sp = todaysSurprise();
   const prompt = REFLECTION_PROMPTS[diffDays('2026-01-01', t) % REFLECTION_PROMPTS.length];
   let html = statusPanel();
@@ -559,17 +635,7 @@ function renderMissions() {
         ${sp.rerolled ? '<span class="muted small">Ya cambiado</span>' : `<button class="btn sm ghost" data-act="reroll">↻ Cambiar (−${REROLL_COST} XP)</button>`}</div>`}</div>`;
   }
 
-  html += `<div class="panel"><div class="row between"><p class="sys-title">Misión diaria</p><span class="muted small">${done}/${hs.length}</span></div>`;
-  if (!hs.length) html += `<p class="muted">Hoy no tienes misiones. Añade hábitos en <b>Sistema</b>.</p>`;
-  for (const h of hs) {
-    const d = DIFFS[h.diff];
-    html += `<div class="mission ${L.done[h.id] ? 'done' : ''}" data-act="habit" data-id="${h.id}">
-      <div class="check">✓</div>
-      <div class="grow"><div class="m-name">${esc(h.name)}</div><div class="m-meta">${ATTRS[h.attr].icon} ${ATTRS[h.attr].name} · ${d.name}</div></div>
-      <div class="xp-chip">+${d.xp}</div></div>`;
-  }
-  if (hs.length && S.settings.hardMode) html += `<p class="muted small" style="margin:8px 0 0">Modo Duro: lo que no completes hoy te restará XP mañana.</p>`;
-  html += `</div>`;
+  html += missionsPanel(t, L);
 
   html += `<div class="panel purple"><p class="sys-title">Reflexión diaria</p>
     <p style="margin:0 0 8px">${esc(prompt)}</p>
@@ -650,7 +716,7 @@ function renderProgress() {
       const sm = S.log[d]?.summary;
       if (sm && sm.total) { const r = sm.done / sm.total; cls = r === 1 ? 'c3' : r >= .5 ? 'c2' : r > 0 ? 'c1' : 'c0'; }
     } else if (d === t) {
-      const hs = activeHabits(t); const L = S.log[t] || { done: {} };
+      const hs = requiredHabits(t); const L = S.log[t] || { done: {} };
       const n = hs.filter(h => L.done[h.id]).length;
       cls = 'today ' + (hs.length && n === hs.length ? 'c3' : n ? 'c1' : '');
     }
@@ -676,7 +742,7 @@ function renderProgress() {
 function renderSystem() {
   const hs = S.habits.filter(h => !h.archivedAt);
   const list = hs.map(h => `<div class="h-item"><div class="grow"><div>${esc(h.name)}</div>
-    <div class="muted small">${ATTRS[h.attr].icon} ${ATTRS[h.attr].name} · ${DIFFS[h.diff].name} (+${DIFFS[h.diff].xp}) · ${h.days?.length && h.days.length < 7 ? h.days.map(i => WEEKDAYS[i]).join(' ') : 'Diario'}</div></div>
+    <div class="muted small">${ATTRS[h.attr].icon} ${ATTRS[h.attr].name} · ${DIFFS[h.diff].name} (+${DIFFS[h.diff].xp}) · ${freqLabel(h)}${h.target ? ` · ${h.target} ${esc(h.unit)}` : ''}</div></div>
     <button class="btn sm ghost" data-act="edit-habit" data-id="${h.id}">Editar</button></div>`).join('') || '<p class="muted">No hay hábitos.</p>';
   return `<div class="panel"><p class="sys-title">Perfil</p>
       <label class="f">Nombre de cazador</label><input class="input" id="p-name" value="${esc(S.profile.name)}">
@@ -696,19 +762,32 @@ function renderSystem() {
       <p class="muted small" style="margin-bottom:0">Ascenso v3 · Día ${programDay()} del programa</p></div>`;
 }
 
+const UNITS = ['páginas', 'min', 'km', 'pasos', 'vasos', 'reps', 'veces'];
 function habitModal(id) {
   const h = id ? S.habits.find(x => x.id === id) : { name: '', attr: 'cuerpo', diff: 2, days: [] };
   const days = h.days?.length ? h.days : [0, 1, 2, 3, 4, 5, 6];
+  const weekly = !!h.perWeek;
   openModal(`<div class="panel"><p class="sys-title">${id ? 'Editar' : 'Nueva'} misión</p>
-    <label class="f">Nombre</label><input class="input" id="h-name" value="${esc(h.name)}" placeholder="Ej: Entrenar 30 min">
+    <label class="f">Nombre</label><input class="input" id="h-name" value="${esc(h.name)}" placeholder="Ej: Leer 10 páginas">
     <label class="f">Atributo</label><div class="chips" id="h-attr">${Object.entries(ATTRS).map(([k, a]) => `<button class="chip ${h.attr === k ? 'on' : ''}" data-v="${k}">${a.icon} ${a.name}</button>`).join('')}</div>
     <label class="f">Dificultad</label><div class="chips" id="h-diff">${Object.entries(DIFFS).map(([k, d]) => `<button class="chip ${+h.diff === +k ? 'on' : ''}" data-v="${k}">${d.name} +${d.xp}</button>`).join('')}</div>
-    <label class="f">Días</label><div class="chips" id="h-days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="chip ${days.includes(i) ? 'on' : ''}" data-v="${i}">${WEEKDAYS[i]}</button>`).join('')}</div>
+    <label class="f">Objetivo medible (opcional)</label>
+    <div class="row"><input class="input" id="h-target" type="number" inputmode="numeric" min="1" value="${h.target || ''}" placeholder="Ej: 10" style="width:40%">
+      <input class="input grow" id="h-unit" list="units" value="${esc(h.unit || '')}" placeholder="páginas, min...">
+      <datalist id="units">${UNITS.map(u => `<option value="${u}">`).join('')}</datalist></div>
+    <label class="f">Frecuencia</label>
+    <div class="chips" id="h-freq"><button class="chip ${weekly ? '' : 'on'}" data-v="days">Días concretos</button><button class="chip ${weekly ? 'on' : ''}" data-v="week">Veces por semana</button></div>
+    <div id="h-days-wrap" class="${weekly ? 'hidden' : ''}" style="margin-top:8px"><div class="chips" id="h-days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="chip ${days.includes(i) ? 'on' : ''}" data-v="${i}">${WEEKDAYS[i]}</button>`).join('')}</div></div>
+    <div id="h-week-wrap" class="${weekly ? '' : 'hidden'}" style="margin-top:8px"><div class="chips" id="h-per">${[1, 2, 3, 4, 5, 6].map(n => `<button class="chip ${(h.perWeek || 3) === n ? 'on' : ''}" data-v="${n}">${n}×</button>`).join('')}</div>
+      <p class="muted small">Aparece todos los días. En Modo Duro, se evalúa el domingo.</p></div>
     <div class="row" style="margin-top:16px">${id ? `<button class="btn red sm" data-act="delete-habit" data-id="${id}">Eliminar</button>` : ''}<span class="grow"></span>
     <button class="btn ghost" data-act="close-modal">Cancelar</button><button class="btn" data-act="save-habit" data-id="${id || ''}">Guardar</button></div></div>`);
-  // selección de chips
   const single = sel => document.querySelectorAll(`${sel} .chip`).forEach(c => c.onclick = () => { document.querySelectorAll(`${sel} .chip`).forEach(x => x.classList.remove('on')); c.classList.add('on'); });
-  single('#h-attr'); single('#h-diff');
+  single('#h-attr'); single('#h-diff'); single('#h-per'); single('#h-freq');
+  document.querySelectorAll('#h-freq .chip').forEach(c => c.addEventListener('click', () => {
+    document.getElementById('h-days-wrap').classList.toggle('hidden', c.dataset.v === 'week');
+    document.getElementById('h-week-wrap').classList.toggle('hidden', c.dataset.v !== 'week');
+  }));
   document.querySelectorAll('#h-days .chip').forEach(c => c.onclick = () => c.classList.toggle('on'));
 }
 function saveHabit(id) {
@@ -716,11 +795,19 @@ function saveHabit(id) {
   if (!name) { toast('Pon un nombre a la misión', true); return; }
   const attr = document.querySelector('#h-attr .chip.on')?.dataset.v || 'cuerpo';
   const diff = +(document.querySelector('#h-diff .chip.on')?.dataset.v || 2);
-  let days = [...document.querySelectorAll('#h-days .chip.on')].map(c => +c.dataset.v).sort();
-  if (!days.length) { toast('Elige al menos un día', true); return; }
-  if (days.length === 7) days = [];
-  if (id) Object.assign(S.habits.find(x => x.id === id), { name, attr, diff, days });
-  else S.habits.push({ id: uid(), name, attr, diff, days, createdAt: today(), archivedAt: null });
+  const target = Math.max(0, Math.round(+document.getElementById('h-target').value || 0)) || null;
+  const unit = target ? (document.getElementById('h-unit').value.trim() || 'veces') : null;
+  const weekly = document.querySelector('#h-freq .chip.on')?.dataset.v === 'week';
+  let days = [], perWeek = null;
+  if (weekly) perWeek = +(document.querySelector('#h-per .chip.on')?.dataset.v || 3);
+  else {
+    days = [...document.querySelectorAll('#h-days .chip.on')].map(c => +c.dataset.v).sort();
+    if (!days.length) { toast('Elige al menos un día', true); return; }
+    if (days.length === 7) days = [];
+  }
+  const data = { name, attr, diff, days, perWeek, target, unit };
+  if (id) Object.assign(S.habits.find(x => x.id === id), data);
+  else S.habits.push({ id: uid(), ...data, createdAt: today(), archivedAt: null });
   save(); closeModal(); render();
 }
 function deleteHabit(id) {
@@ -730,7 +817,7 @@ function deleteHabit(id) {
   if (h.createdAt === today()) S.habits = S.habits.filter(x => x.id !== id);
   else h.archivedAt = today();
   const L = S.log[today()];
-  if (L?.done[id]) { delete L.done[id]; gainXP(-DIFFS[h.diff].xp, h.attr, -DIFFS[h.diff].pts, true); }
+  if (L?.done[id]) { delete L.done[id]; S.stats.habitsDone = Math.max(0, S.stats.habitsDone - 1); gainXP(-DIFFS[h.diff].xp, h.attr, -DIFFS[h.diff].pts, true); }
   save(); closeModal(); render();
 }
 
@@ -903,8 +990,13 @@ function finishFocus() {
   let extra = '';
   const h = f.habitId && S.habits.find(x => x.id === f.habitId);
   if (h && !L.done[h.id] && activeHabits(today()).some(x => x.id === h.id)) {
-    extra = `<p>Misión completada: <b>${esc(h.name)}</b></p>`;
-    toggleHabit(h.id); // guarda y pinta
+    if (h.target && h.unit === 'min') {
+      addProgress(h.id, f.minutes);
+      extra = `<p>+${f.minutes} min en <b>${esc(h.name)}</b>${L.done[h.id] ? ' ✓' : ''}</p>`;
+    } else {
+      extra = `<p>Misión completada: <b>${esc(h.name)}</b></p>`;
+      toggleHabit(h.id); // guarda y pinta
+    }
   }
   systemModal('SESIÓN DE FOCO COMPLETADA', `<div class="big">${f.minutes} min</div>${extra}<p class="xp-chip">+${f.minutes} XP · ${ATTRS[f.attr].name} +${pts}</p>`);
   save(); render();
@@ -961,6 +1053,56 @@ function stopBreath(completed) {
     addEvent('Sesión de respiración completada', 'up');
     save(); render();
   }
+}
+
+/* ======================= Panel de misiones ======================= */
+const freqLabel = h => h.perWeek ? `${h.perWeek}×/semana` : h.days?.length && h.days.length < 7 ? h.days.map(i => WEEKDAYS[i]).join(' ') : 'Diario';
+function missionCard(h, L, tab) {
+  const d = DIFFS[h.diff];
+  const done = !!L.done[h.id];
+  const st = habitStreak(h);
+  const prog = L.prog?.[h.id] || 0;
+  const wk = h.perWeek ? weekCount(h, today()) : 0;
+  const step = h.target ? stepFor(h) : 0;
+  const pct = h.target ? Math.min(100, prog / h.target * 100) : 0;
+  return `<div class="mission-card ${done ? 'done' : ''} a-${h.attr}">
+    <div class="mission" data-act="habit" data-id="${h.id}">
+      <div class="check">✓</div>
+      <div class="grow">
+        ${st.n ? `<span class="streak">🔥 ${st.n}${st.unit}</span>` : ''}
+        <div class="m-name">${esc(h.name)}</div>
+        <div class="m-meta">${ATTRS[h.attr].icon} ${ATTRS[h.attr].name} · ${d.name} · ${freqLabel(h)}${h.perWeek ? ` · ${wk}/${h.perWeek} esta semana` : ''}${h.target ? ` · ${prog}/${h.target} ${esc(h.unit)}` : ''}</div>
+      </div>
+      <div class="xp-chip">+${d.xp}</div>
+    </div>
+    ${h.target ? `<div class="m-prog"><div class="mini-bar"><i style="width:${pct}%"></i></div>
+      ${tab === 'pend' || tab === 'done' ? `<button class="btn sm ghost" data-act="prog" data-id="${h.id}" data-d="-${step}">−${step}</button><button class="btn sm" data-act="prog" data-id="${h.id}" data-d="${step}">+${step}</button>` : ''}</div>` : ''}
+    ${tab === 'pend' && !h.perWeek ? `<button class="skip-link" data-act="skip" data-id="${h.id}">Omitir hoy</button>` : ''}
+    ${tab === 'skip' ? `<button class="skip-link" data-act="unskip" data-id="${h.id}">Recuperar</button>` : ''}
+  </div>`;
+}
+function missionsPanel(t, L) {
+  const all = activeHabits(t);
+  const req = requiredHabits(t);
+  const isSkipped = h => !!L.skipped?.[h.id];
+  const pend = all.filter(h => !L.done[h.id] && !isSkipped(h) && !(h.perWeek && weekCount(h, t) >= h.perWeek));
+  const done = all.filter(h => L.done[h.id] || (h.perWeek && weekCount(h, t) >= h.perWeek && !L.done[h.id]));
+  const skipped = all.filter(h => isSkipped(h) && !L.done[h.id]);
+  const tab = ui.mtab || 'pend';
+  const list = { pend, done, skip: skipped }[tab];
+  const reqDone = req.filter(h => L.done[h.id]).length;
+  let html = `<div class="panel"><div class="row between"><p class="sys-title">Misión diaria</p><span class="muted small">${reqDone}/${req.length}</span></div>
+    <div class="tabs">
+      <button class="tab ${tab === 'pend' ? 'on' : ''}" data-act="mtab" data-t="pend">Pendientes <b>${pend.length}</b></button>
+      <button class="tab ${tab === 'done' ? 'on' : ''}" data-act="mtab" data-t="done">Hechas <b>${done.length}</b></button>
+      <button class="tab ${tab === 'skip' ? 'on' : ''}" data-act="mtab" data-t="skip">Omitidas <b>${skipped.length}</b></button>
+      <button class="tab add" data-act="new-habit">＋</button>
+    </div>`;
+  if (!all.length) html += `<p class="muted">Hoy no tienes misiones. Pulsa ＋ para crear una.</p>`;
+  else if (!list.length) html += `<p class="muted">${tab === 'pend' ? 'Todo hecho por hoy. 💪' : tab === 'done' ? 'Aún no has completado ninguna.' : 'No has omitido nada.'}</p>`;
+  html += list.map(h => missionCard(h, L, tab)).join('');
+  if (tab === 'pend' && pend.length) html += `<p class="muted small" style="margin:8px 0 0">${S.settings.hardMode ? 'Modo Duro: lo que no completes hoy te restará XP mañana. ' : ''}Puedes omitir ${Math.max(0, SKIPS_PER_WEEK - skipsThisWeek())} misión más esta semana sin castigo.</p>`;
+  return html + '</div>';
 }
 
 /* ======================= Ajustes e historial de retos ======================= */
@@ -1090,6 +1232,10 @@ document.addEventListener('click', e => {
     case 'breath-stop': stopBreath(false); break;
     case 'open-ach': openAchievement(el.dataset.id); break;
     case 'habit': toggleHabit(id); break;
+    case 'prog': addProgress(id, +el.dataset.d); break;
+    case 'skip': skipHabit(id); break;
+    case 'unskip': unskipHabit(id); break;
+    case 'mtab': ui.mtab = el.dataset.t; render(); break;
     case 'penalty': completePenalty(); break;
     case 'surprise': completeSurprise(); break;
     case 'reroll': confirmModal('Cambiar reto', `Cambiar el reto de hoy por otro cuesta ${REROLL_COST} XP. Solo se puede una vez por semana.`, rerollSurprise, 'Cambiar'); break;
