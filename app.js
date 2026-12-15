@@ -356,14 +356,14 @@ function hitBoss(id, text) {
 function toast(text, bad = false) {
   const el = document.createElement('div');
   el.className = 'toast' + (bad ? ' bad' : '');
-  el.textContent = '[SISTEMA] ' + text;
+  el.textContent = '▸ ' + text;
   document.getElementById('toast-root').appendChild(el);
   setTimeout(() => el.remove(), 2200);
 }
 const modalQueue = [];
 let modalOpen = false;
 function systemModal(title, html, variant = '') {
-  modalQueue.push(() => openModal(`<div class="panel ${variant}"><p class="sys-title">[ ${esc(title)} ]</p><div class="sys-banner">${html}</div><button class="btn block" data-act="close-modal" style="margin-top:12px">Aceptar</button></div>`));
+  modalQueue.push(() => openModal(`<div class="panel ${variant}"><p class="sys-title">${esc(title)}</p><div class="sys-banner">${html}</div><button class="btn block" data-act="close-modal" style="margin-top:12px">Aceptar</button></div>`));
   if (!modalOpen) nextModal();
 }
 function nextModal() { if (modalOpen) return; const fn = modalQueue.shift(); if (fn) fn(); }
@@ -378,7 +378,7 @@ function closeModal() {
 }
 function confirmModal(title, text, onYes, yesLabel = 'Confirmar') {
   modalQueue.unshift(() => {
-    openModal(`<div class="panel danger"><p class="sys-title">[ ${esc(title)} ]</p><p>${text}</p><div class="row" style="margin-top:14px"><button class="btn ghost grow" data-act="close-modal">Cancelar</button><button class="btn red grow" id="confirm-yes">${esc(yesLabel)}</button></div></div>`);
+    openModal(`<div class="panel danger"><p class="sys-title">${esc(title)}</p><p>${text}</p><div class="row" style="margin-top:14px"><button class="btn ghost grow" data-act="close-modal">Cancelar</button><button class="btn red grow" id="confirm-yes">${esc(yesLabel)}</button></div></div>`);
     document.getElementById('confirm-yes').onclick = () => { closeModal(); onYes(); };
   });
   if (!modalOpen) nextModal();
@@ -398,23 +398,23 @@ function statusPanel() {
   const li = levelInfo(S.xp);
   const rk = rankFor(li.lvl);
   const pd = programDay();
-  return `<div class="panel">
-    <p class="sys-title">[ Estado ]</p>
-    <div class="status-head">
-      <div class="rank-badge r-${rk.r}">${rk.r}</div>
-      <div class="grow">
+  const segs = 12, filled = Math.floor(li.cur / li.need * segs);
+  const bar = Array.from({ length: segs }, (_, i) => `<i class="${i < filled ? 'on' : ''}"></i>`).join('');
+  const mini = Object.entries(ATTRS).map(([k, a]) => `<div class="mini"><span>${a.name.slice(0, 3)}</span><b>${S.attrs[k] || 0}</b></div>`).join('');
+  return `<div class="topline">
+      <div class="pills"><span class="pill fire">🔥 ${S.streak}</span><span class="pill">✦ ${S.xp}</span>${S.settings.hardMode ? '<span class="pill hard">MODO DURO</span>' : ''}</div>
+    </div>
+    <div class="dayhead">${pd <= PROGRAM_DAYS ? `DÍA ${pd}<small>/${PROGRAM_DAYS}</small>` : 'DESPERTADO'}</div>
+    <div class="panel hero">
+      <div class="row between">
         <h1>${esc(S.profile.name || 'Cazador')}</h1>
-        <div class="muted">Nivel ${li.lvl} · ${esc(rk.title)}${S.settings.hardMode ? ' · <span style="color:var(--bad)">Modo Duro</span>' : ''}</div>
-        <div class="bar"><i style="width:${(li.cur / li.need * 100).toFixed(1)}%"></i></div>
-        <div class="muted small" style="margin-top:4px">${li.cur} / ${li.need} XP</div>
+        <div class="rank-badge r-${rk.r}">${rk.r}</div>
       </div>
-    </div>
-    <div class="stats3">
-      <div class="stat"><b>${pd <= PROGRAM_DAYS ? pd : '✓'}</b><span>Día / ${PROGRAM_DAYS}</span></div>
-      <div class="stat"><b>${S.streak}</b><span>Racha</span></div>
-      <div class="stat"><b>${S.xp}</b><span>XP total</span></div>
-    </div>
-  </div>`;
+      <div class="lv"><span>LV</span>${li.lvl}</div>
+      <div class="muted small">${esc(rk.title)} · ${li.cur}/${li.need} XP</div>
+      <div class="segbar">${bar}</div>
+      <div class="minis">${mini}</div>
+    </div>`;
 }
 
 function renderMissions() {
@@ -427,13 +427,13 @@ function renderMissions() {
   let html = statusPanel();
 
   if (L.penalty) {
-    html += `<div class="panel danger"><p class="sys-title">[ Misión de castigo ]</p>
+    html += `<div class="panel danger"><p class="sys-title">Misión de castigo</p>
       <div class="mission ${L.penalty.done ? 'done' : ''}" data-act="penalty">
         <div class="check">✓</div><div class="grow"><div class="m-name">${esc(L.penalty.text)}</div>
         <div class="m-meta">Si no la cumples hoy: −${XP.penaltyMissFail} XP</div></div></div></div>`;
   }
   if (sp) {
-    html += `<div class="panel gold"><p class="sys-title">[ ⚡ Misión sorpresa ]</p>
+    html += `<div class="panel gold"><p class="sys-title">⚡ Misión sorpresa</p>
       <div class="mission ${sp.done ? 'done' : ''}" data-act="surprise">
         <div class="check">✓</div><div class="grow"><div class="m-name">${esc(sp.text)}</div>
         <div class="m-meta">${ATTRS[sp.attr].icon} ${ATTRS[sp.attr].name} · ${sp.done ? 'Completada' : `Tiempo restante: <span class="timer" id="sp-timer">${timeLeft()}</span>`}</div></div>
@@ -441,7 +441,7 @@ function renderMissions() {
       ${sp.done ? '' : `<p class="muted small" style="margin:6px 0 0">Si no la completas antes de medianoche: −${XP.surpriseFail} XP.</p>`}</div>`;
   }
 
-  html += `<div class="panel"><div class="row between"><p class="sys-title">[ Misión diaria ]</p><span class="muted small">${done}/${hs.length}</span></div>`;
+  html += `<div class="panel"><div class="row between"><p class="sys-title">Misión diaria</p><span class="muted small">${done}/${hs.length}</span></div>`;
   if (!hs.length) html += `<p class="muted">Hoy no tienes misiones. Añade hábitos en <b>Sistema</b>.</p>`;
   for (const h of hs) {
     const d = DIFFS[h.diff];
@@ -453,7 +453,7 @@ function renderMissions() {
   if (hs.length && S.settings.hardMode) html += `<p class="muted small" style="margin:8px 0 0">Modo Duro: lo que no completes hoy te restará XP mañana.</p>`;
   html += `</div>`;
 
-  html += `<div class="panel purple"><p class="sys-title">[ Reflexión diaria ]</p>
+  html += `<div class="panel purple"><p class="sys-title">Reflexión diaria</p>
     <p style="margin:0 0 8px">${esc(prompt)}</p>
     <textarea class="input" id="reflection" placeholder="Escribe con honestidad...">${esc(L.reflection || '')}</textarea>
     <div class="row between" style="margin-top:8px"><span class="muted small">${L.reflection ? 'Guardada ✓' : `+${XP.reflection} XP · Espíritu +1`}</span>
@@ -471,7 +471,7 @@ function timeLeft() {
 function renderBosses() {
   const alive = S.bosses.filter(b => !b.defeatedAt);
   const dead = S.bosses.filter(b => b.defeatedAt);
-  let html = `<div class="panel"><p class="sys-title">[ Mazmorra de creencias ]</p>
+  let html = `<div class="panel"><p class="sys-title">Mazmorra de creencias</p>
     <p class="muted" style="margin:0">Cada creencia limitante es un jefe. Registra acciones y pruebas que la contradicen para quitarle vida. Derrotarlo da +${XP.bossKill} XP.</p>
     <button class="btn block" style="margin-top:12px" data-act="new-boss">＋ Invocar jefe</button></div>`;
   if (!S.bosses.length) html += `<p class="muted" style="text-align:center">Aún no hay jefes. ¿Qué creencia te frena?</p>`;
@@ -490,7 +490,7 @@ function openBoss(id) {
   if (!b) return;
   const ev = b.evidence.slice(0, 30).map(e => `<div class="evidence"><div>${esc(e.text)}</div><div class="muted">${fmtDate(e.date)} · −${e.dmg} HP</div></div>`).join('');
   openModal(`<div class="panel ${b.defeatedAt ? 'gold' : 'danger'}">
-    <div class="row between"><p class="sys-title">[ ${esc(b.name)} ]</p><button class="btn sm ghost" data-act="close-modal">✕</button></div>
+    <div class="row between"><p class="sys-title">${esc(b.name)}</p><button class="btn sm ghost" data-act="close-modal">✕</button></div>
     <p style="margin:0"><span class="muted small">CREENCIA</span><br><i>«${esc(b.belief)}»</i></p>
     <p><span class="muted small">NUEVA VERDAD</span><br><b>${esc(b.truth || '—')}</b></p>
     <div class="bar hp"><i style="width:${b.hp / b.maxHp * 100}%"></i></div>
@@ -504,7 +504,7 @@ function openBoss(id) {
   </div>`);
 }
 function newBossModal() {
-  openModal(`<div class="panel danger"><p class="sys-title">[ Invocar jefe ]</p>
+  openModal(`<div class="panel danger"><p class="sys-title">Invocar jefe</p>
     <label class="f">Creencia limitante</label>
     <input class="input" id="nb-belief" placeholder="Ej: ${esc(pick(BELIEF_EXAMPLES))}">
     <label class="f">Nueva verdad (lo que quieres creer)</label>
@@ -545,12 +545,12 @@ function renderProgress() {
   const ev = S.events.slice(0, 25).map(e => `<div class="log-item" style="color:${e.kind === 'down' ? 'var(--bad)' : e.kind === 'up' ? 'var(--good)' : 'inherit'}">${esc(e.text)} <span class="muted">· ${fmtDate(e.date)}</span></div>`).join('') || '<p class="muted">Sin eventos aún.</p>';
   const defeated = S.bosses.filter(b => b.defeatedAt).length;
   return `${statusPanel()}
-    <div class="panel"><p class="sys-title">[ El Despertar · 66 días ]</p>
+    <div class="panel"><p class="sys-title">El Despertar · 66 días</p>
       <div class="grid66">${cells}</div>
       <p class="muted small" style="margin:10px 0 0">Empezaste el ${fmtDate(S.startDate)} · Mejor racha: ${S.bestStreak} días · Jefes derrotados: ${defeated}</p></div>
-    <div class="panel"><p class="sys-title">[ Atributos ]</p>${attrs}</div>
-    <div class="panel gold"><p class="sys-title">[ Hitos ]</p>${ms}</div>
-    <div class="panel"><p class="sys-title">[ Registro del sistema ]</p>${ev}</div>`;
+    <div class="panel"><p class="sys-title">Atributos</p>${attrs}</div>
+    <div class="panel gold"><p class="sys-title">Hitos</p>${ms}</div>
+    <div class="panel"><p class="sys-title">Registro del sistema</p>${ev}</div>`;
 }
 
 function renderSystem() {
@@ -558,19 +558,19 @@ function renderSystem() {
   const list = hs.map(h => `<div class="h-item"><div class="grow"><div>${esc(h.name)}</div>
     <div class="muted small">${ATTRS[h.attr].icon} ${ATTRS[h.attr].name} · ${DIFFS[h.diff].name} (+${DIFFS[h.diff].xp}) · ${h.days?.length && h.days.length < 7 ? h.days.map(i => WEEKDAYS[i]).join(' ') : 'Diario'}</div></div>
     <button class="btn sm ghost" data-act="edit-habit" data-id="${h.id}">Editar</button></div>`).join('') || '<p class="muted">No hay hábitos.</p>';
-  return `<div class="panel"><p class="sys-title">[ Perfil ]</p>
+  return `<div class="panel"><p class="sys-title">Perfil</p>
       <label class="f">Nombre de cazador</label><input class="input" id="p-name" value="${esc(S.profile.name)}">
       <label class="f">Objetivo principal</label><input class="input" id="p-goal" value="${esc(S.profile.goal)}">
       <button class="btn sm" style="margin-top:10px" data-act="save-profile">Guardar perfil</button></div>
-    <div class="panel"><div class="row between"><p class="sys-title">[ Misiones diarias ]</p><button class="btn sm" data-act="new-habit">＋ Añadir</button></div>${list}</div>
-    <div class="panel danger"><p class="sys-title">[ Modo Duro ]</p>
+    <div class="panel"><div class="row between"><p class="sys-title">Misiones diarias</p><button class="btn sm" data-act="new-habit">＋ Añadir</button></div>${list}</div>
+    <div class="panel danger"><p class="sys-title">Modo Duro</p>
       <div class="row between"><span class="grow muted">Si no completas tus misiones pierdes el XP que valían y recibes una misión de castigo.</span>
       <label class="switch"><input type="checkbox" id="hardmode" ${S.settings.hardMode ? 'checked' : ''}><span></span></label></div></div>
-    <div class="panel"><p class="sys-title">[ Copia de seguridad ]</p>
+    <div class="panel"><p class="sys-title">Copia de seguridad</p>
       <p class="muted" style="margin-top:0">Tus datos solo están en este iPhone. Exporta una copia de vez en cuando.</p>
       <div class="row"><button class="btn grow" data-act="export">Exportar</button><button class="btn ghost grow" data-act="import">Importar</button></div>
       <input type="file" id="import-file" accept="application/json,.json" class="hidden"></div>
-    <div class="panel"><p class="sys-title">[ Zona peligrosa ]</p>
+    <div class="panel"><p class="sys-title">Zona peligrosa</p>
       <button class="btn red block" data-act="reset">Borrar todo y empezar de cero</button>
       <p class="muted small" style="margin-bottom:0">Ascenso MVP v1 · Día ${programDay()} del programa</p></div>`;
 }
@@ -578,7 +578,7 @@ function renderSystem() {
 function habitModal(id) {
   const h = id ? S.habits.find(x => x.id === id) : { name: '', attr: 'cuerpo', diff: 2, days: [] };
   const days = h.days?.length ? h.days : [0, 1, 2, 3, 4, 5, 6];
-  openModal(`<div class="panel"><p class="sys-title">[ ${id ? 'Editar' : 'Nueva'} misión ]</p>
+  openModal(`<div class="panel"><p class="sys-title">${id ? 'Editar' : 'Nueva'} misión</p>
     <label class="f">Nombre</label><input class="input" id="h-name" value="${esc(h.name)}" placeholder="Ej: Entrenar 30 min">
     <label class="f">Atributo</label><div class="chips" id="h-attr">${Object.entries(ATTRS).map(([k, a]) => `<button class="chip ${h.attr === k ? 'on' : ''}" data-v="${k}">${a.icon} ${a.name}</button>`).join('')}</div>
     <label class="f">Dificultad</label><div class="chips" id="h-diff">${Object.entries(DIFFS).map(([k, d]) => `<button class="chip ${+h.diff === +k ? 'on' : ''}" data-v="${k}">${d.name} +${d.xp}</button>`).join('')}</div>
@@ -617,23 +617,23 @@ function deleteHabit(id) {
 function renderOnboarding() {
   const o = ui.ob ||= { step: 0, name: '', goal: '', picked: [0, 1, 2, 3], belief: '', truth: '', hard: true };
   const steps = `<div class="steps">${[0, 1, 2, 3].map(i => `<i class="${i <= o.step ? 'on' : ''}"></i>`).join('')}</div>`;
-  if (o.step === 0) return `<div class="ob-hero"><div class="big">[ SISTEMA ]</div><h1>Has sido elegido.</h1>
+  if (o.step === 0) return `<div class="ob-hero"><div class="big">// SISTEMA ONLINE</div><h1>Has sido elegido.</h1>
     <p class="muted">Durante los próximos 66 días vas a convertir tus hábitos en misiones y tus miedos en jefes que derrotar.</p></div>${steps}
-    <div class="panel"><p class="sys-title">[ Registro de cazador ]</p>
+    <div class="panel"><p class="sys-title">Registro de cazador</p>
       <label class="f">¿Cómo te llamas?</label><input class="input" id="ob-name" value="${esc(o.name)}" placeholder="Tu nombre o alias">
       <label class="f">¿Qué quieres conseguir en 66 días?</label><input class="input" id="ob-goal" value="${esc(o.goal)}" placeholder="Ej: Estar en forma y lanzar mi proyecto">
       <button class="btn block" style="margin-top:16px" data-act="ob-next">Aceptar</button></div>`;
-  if (o.step === 1) return `${steps}<div class="panel"><p class="sys-title">[ Elige tus misiones diarias ]</p>
+  if (o.step === 1) return `${steps}<div class="panel"><p class="sys-title">Elige tus misiones diarias</p>
       <p class="muted" style="margin-top:0">Empieza con 3 a 5. Podrás añadir, editar o quitar en cualquier momento.</p>
       ${PRESET_HABITS.map((h, i) => `<div class="pick ${o.picked.includes(i) ? 'on' : ''}" data-act="ob-pick" data-i="${i}"><div class="check">✓</div><div class="grow">${esc(h.name)}<div class="muted small">${ATTRS[h.attr].icon} ${ATTRS[h.attr].name} · ${DIFFS[h.diff].name}</div></div></div>`).join('')}
       <div class="row" style="margin-top:14px"><button class="btn ghost" data-act="ob-back">Atrás</button><button class="btn grow" data-act="ob-next">Continuar (${o.picked.length})</button></div></div>`;
-  if (o.step === 2) return `${steps}<div class="panel danger"><p class="sys-title">[ Tu primer jefe ]</p>
+  if (o.step === 2) return `${steps}<div class="panel danger"><p class="sys-title">Tu primer jefe</p>
       <p class="muted" style="margin-top:0">¿Qué creencia sobre ti mismo te está frenando? Se convertirá en un jefe con barra de vida. Cada acción que la contradiga le hará daño.</p>
       <label class="f">Creencia limitante</label><input class="input" id="ob-belief" value="${esc(o.belief)}" placeholder="Ej: ${esc(BELIEF_EXAMPLES[0])}">
       <label class="f">Nueva verdad</label><input class="input" id="ob-truth" value="${esc(o.truth)}" placeholder="Ej: Soy alguien que cumple lo que se propone">
       <div class="row" style="margin-top:14px"><button class="btn ghost" data-act="ob-back">Atrás</button><button class="btn grow" data-act="ob-next">${o.belief ? 'Continuar' : 'Continuar'}</button></div>
       <p class="muted small">Puedes dejarlo vacío y crearlo más tarde.</p></div>`;
-  return `${steps}<div class="panel danger"><p class="sys-title">[ Modo Duro ]</p>
+  return `${steps}<div class="panel danger"><p class="sys-title">Modo Duro</p>
       <p style="margin-top:0">Si lo activas:</p>
       <p class="muted">· Las misiones que no completes te restan el XP que valían.<br>· Pierdes la racha.<br>· Al día siguiente aparece una misión de castigo.<br>· Además, un día al azar cada semana aparecerá una misión sorpresa.</p>
       <div class="row between"><b>Activar Modo Duro</b><label class="switch"><input type="checkbox" id="ob-hard" ${o.hard ? 'checked' : ''}><span></span></label></div>
