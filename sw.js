@@ -1,6 +1,6 @@
-const CACHE = 'ascenso-v13';
+const CACHE = 'ascenso-v14';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest',
-  './fonts/archivo-black.woff2', './fonts/space-mono.woff2', './fonts/space-mono-bold.woff2', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
+  './fonts/archivo-black.woff2', './fonts/space-mono.woff2', './fonts/space-mono-bold.woff2', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './img/prota.jpg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
