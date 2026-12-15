@@ -266,13 +266,13 @@ function gainXP(amount, attr, pts = 0, silent = false) {
 const FORMS = [
   { name: 'Despertado', desc: 'Acabas de abrir los ojos. Todavía sin color: solo la decisión de empezar.' },
   { name: 'Iniciado', desc: 'El color vuelve a tu mundo. Ya no te rindes el primer día.' },
-  { name: 'Rastreador', desc: 'Se activa tu HUD: empiezas a ver tus patrones.' },
+  { name: 'Rastreador', desc: 'Equipo de cazador y auricular conectado: empiezas a ver tus patrones.' },
   { name: 'Cazador', desc: 'Saltan las primeras chispas. Sales a cazar a diario.' },
-  { name: 'Veterano', desc: 'Tu energía tiñe el entorno. Las misiones ya no te asustan.' },
-  { name: 'Élite', desc: 'Circuitos de energía se encienden a tu alrededor.' },
-  { name: 'Campeón', desc: 'Un aura sube desde el suelo. Los jefes empiezan a temerte.' },
+  { name: 'Veterano', desc: 'Armadura táctica con circuitos encendidos. Las misiones ya no te asustan.' },
+  { name: 'Élite', desc: 'Tu energía recorre la armadura y el entorno.' },
+  { name: 'Campeón', desc: 'Espada a la espalda y un aura que sube desde el suelo. Los jefes empiezan a temerte.' },
   { name: 'Paladín', desc: 'Rayos de energía te rodean. La disciplina es tu arma.' },
-  { name: 'Ascendido', desc: 'Tus ojos brillan. Lo que antes costaba ahora es quien eres.' },
+  { name: 'Ascendido', desc: 'Armadura dorada y ojos que brillan. Lo que antes costaba ahora es quien eres.' },
   { name: 'Leyenda', desc: 'Halo y marco de oro. Ya no persigues el cambio: lo irradias.' },
 ];
 const formIndex = lvl => Math.min(FORMS.length - 1, Math.floor(lvl / 5));
@@ -280,8 +280,8 @@ const formMinLvl = i => Math.max(1, i * 5);
 const CLASS_HEX = { cuerpo: '#87a06a', mente: '#6e9e98', disciplina: '#e5a54b', espiritu: '#8c7db3', oficio: '#c56f7c', balanced: '#d8693a', none: '#b7aa92' };
 let avatarSeq = 0;
 // Retrato del protagonista (imagen de Mauro) con efectos que se suman en cada forma.
-const PROTA_IMG = 'img/prota.jpg';
-const EYES = [[57.5, 60], [83.3, 61.6]]; // posición de los ojos en el retrato (viewBox 120×142)
+const protaImg = stage => `img/${['prota', 'prota', 'prota-10', 'prota-10', 'prota-20', 'prota-20', 'prota-30', 'prota-30', 'prota-40', 'prota-40'][stage]}.jpg`;
+const EYES = [[57, 51.6], [76.5, 52.5]]; // posición de los ojos en el retrato (viewBox 120×142)
 function avatarSVG(stage, accent = '#e5a54b', extra = '') {
   const id = 'av' + (++avatarSeq);
   const gold = '#e9c46a', trim = stage >= 9 ? gold : accent;
@@ -315,7 +315,7 @@ function avatarSVG(stage, accent = '#e5a54b', extra = '') {
     <radialGradient id="${id}rim" cx=".5" cy=".55" r=".75"><stop offset=".6" stop-color="${accent}" stop-opacity="0"/><stop offset="1" stop-color="${accent}" stop-opacity="${stage >= 8 ? .75 : .45}"/></radialGradient>
     <linearGradient id="${id}up" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${trim}" stop-opacity=".3"/><stop offset=".45" stop-color="${trim}" stop-opacity="0"/></linearGradient>
     <pattern id="${id}sl" width="4" height="3" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#000" opacity=".07"/></pattern>
-  </defs><g class="av-body"><image href="${PROTA_IMG}" width="120" height="142" preserveAspectRatio="xMidYMid slice" style="filter:${imgFilter}"/></g>${fx}<rect width="120" height="142" fill="url(#${id}sl)" pointer-events="none"/></svg>`;
+  </defs><g class="av-body"><image href="${protaImg(stage)}" width="120" height="142" preserveAspectRatio="xMidYMid slice" style="filter:${imgFilter}"/></g>${fx}<rect width="120" height="142" fill="url(#${id}sl)" pointer-events="none"/></svg>`;
 }
 function myAvatar(lvl = levelInfo(S.xp).lvl, extra = '') {
   return avatarSVG(formIndex(lvl), CLASS_HEX[hunterClass().key] || '#e5a54b', extra);
