@@ -145,16 +145,41 @@ function defaultState() {
     lastProcessed: null,
     milestonesSeen: [],
     events: [],
+    stats: { habitsDone: 0, perfectDays: 0, reflections: 0, bossHits: 0, bossKills: 0, surprisesDone: 0, penaltiesDone: 0, focusSessions: 0, focusMinutes: 0, breathSessions: 0 },
+    achievements: {}, // id -> fecha
+    focus: null,      // temporizador en curso { mode, minutes, startAt, endAt, attr, habitId }
   };
 }
 function load() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) return Object.assign(defaultState(), JSON.parse(raw));
+    if (raw) return fromData(JSON.parse(raw));
   } catch (e) { console.warn('No se pudo leer el estado', e); }
   return defaultState();
 }
-function save() { localStorage.setItem(STORE_KEY, JSON.stringify(S)); }
+/** Completa campos nuevos en copias antiguas (contadores calculados desde el historial). */
+function fromData(data) { return migrate(Object.assign(defaultState(), data), !data.stats); }
+function migrate(st, backfill) {
+  const base = defaultState().stats;
+  if (backfill) {
+    st.stats = { ...base };
+    for (const L of Object.values(st.log || {})) {
+      st.stats.habitsDone += Object.keys(L.done || {}).length;
+      if (L.reflection) st.stats.reflections++;
+      if (L.penalty?.done) st.stats.penaltiesDone++;
+      if (L.allDoneAnnounced) st.stats.perfectDays++;
+    }
+    for (const b of st.bosses || []) { st.stats.bossHits += b.evidence.length; if (b.defeatedAt) st.stats.bossKills++; }
+    st.stats.surprisesDone = Object.values(st.surprises || {}).filter(x => x.done).length;
+  }
+  st.stats = { ...base, ...st.stats };
+  st.achievements ||= {};
+  return st;
+}
+function save() {
+  if (S.startDate) checkAchievements();
+  localStorage.setItem(STORE_KEY, JSON.stringify(S));
+}
 
 /* ======================= Niveles y rangos ======================= */
 const xpForNext = lvl => 100 + (lvl - 1) * 25;
@@ -295,13 +320,16 @@ function toggleHabit(id) {
   const d = DIFFS[h.diff];
   if (L.done[id]) {
     delete L.done[id];
+    S.stats.habitsDone = Math.max(0, S.stats.habitsDone - 1);
     gainXP(-d.xp, h.attr, -d.pts);
   } else {
     L.done[id] = true;
+    S.stats.habitsDone++;
     gainXP(d.xp, h.attr, d.pts);
     const hs = activeHabits(t);
     if (hs.every(x => L.done[x.id]) && !L.allDoneAnnounced) {
       L.allDoneAnnounced = true;
+      S.stats.perfectDays++;
       addEvent('Misiones diarias completadas', 'up');
       setTimeout(() => systemModal('MISIÓN DIARIA COMPLETADA', `<div class="big">✓</div><p>Has completado todas las misiones de hoy.</p><p class="muted">Racha actual: ${S.streak} días + hoy</p>`), 250);
     }
@@ -312,6 +340,7 @@ function completePenalty() {
   const L = dayLog(today());
   if (!L.penalty || L.penalty.done) return;
   L.penalty.done = true;
+  S.stats.penaltiesDone++;
   gainXP(XP.penaltyDone, 'disciplina', 1);
   addEvent('Penalización cumplida', 'up');
   save(); render();
@@ -320,6 +349,7 @@ function completeSurprise() {
   const s = todaysSurprise();
   if (!s || s.done) return;
   s.done = true; s.resolved = true;
+  S.stats.surprisesDone++;
   gainXP(XP.surprise, s.attr, 5);
   addEvent(`Misión sorpresa completada: +${XP.surprise} XP`, 'up');
   save(); render();
@@ -330,7 +360,7 @@ function saveReflection(text) {
   const L = dayLog(today());
   const first = !L.reflection;
   L.reflection = text;
-  if (first) gainXP(XP.reflection, 'espiritu', 1);
+  if (first) { S.stats.reflections++; gainXP(XP.reflection, 'espiritu', 1); }
   else toast('Reflexión actualizada');
   save(); render();
 }
@@ -340,10 +370,12 @@ function hitBoss(id, text) {
   const dmg = 15 + Math.floor(Math.random() * 11);
   b.hp = Math.max(0, b.hp - dmg);
   b.evidence.unshift({ date: today(), text: text.trim(), dmg });
+  S.stats.bossHits++;
   gainXP(XP.bossHit, 'espiritu', 1, true);
   toast(`−${dmg} HP a ${b.name} · +${XP.bossHit} XP`);
   if (b.hp === 0) {
     b.defeatedAt = today();
+    S.stats.bossKills++;
     addEvent(`Jefe derrotado: ${b.name}`, 'up');
     closeModal();
     gainXP(XP.bossKill, 'espiritu', 5, true);
@@ -391,7 +423,7 @@ function render() {
   if (!S.startDate) { bar.classList.add('hidden'); app.innerHTML = renderOnboarding(); return; }
   bar.classList.remove('hidden');
   bar.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.tab === ui.tab));
-  app.innerHTML = { missions: renderMissions, bosses: renderBosses, progress: renderProgress, system: renderSystem }[ui.tab]();
+  app.innerHTML = { missions: renderMissions, bosses: renderBosses, focus: renderFocus, progress: renderProgress, system: renderSystem }[ui.tab]();
 }
 
 function statusPanel() {
@@ -549,6 +581,7 @@ function renderProgress() {
       <div class="grid66">${cells}</div>
       <p class="muted small" style="margin:10px 0 0">Empezaste el ${fmtDate(S.startDate)} · Mejor racha: ${S.bestStreak} días · Jefes derrotados: ${defeated}</p></div>
     <div class="panel"><p class="sys-title">Atributos</p>${attrs}</div>
+    ${emblemsPanel()}
     <div class="panel gold"><p class="sys-title">Hitos</p>${ms}</div>
     <div class="panel"><p class="sys-title">Registro del sistema</p>${ev}</div>`;
 }
@@ -611,6 +644,235 @@ function deleteHabit(id) {
   const L = S.log[today()];
   if (L?.done[id]) { delete L.done[id]; gainXP(-DIFFS[h.diff].xp, h.attr, -DIFFS[h.diff].pts, true); }
   save(); closeModal(); render();
+}
+
+/* ======================= Logros y emblemas ======================= */
+const ACHIEVEMENTS = [
+  { id: 'first', icon: '◆', name: 'Primer paso', desc: 'Completa tu primera misión.', xp: 20, goal: 1, m: s => s.stats.habitsDone },
+  { id: 'm50', icon: '◆', name: 'Rutina en marcha', desc: 'Completa 50 misiones.', xp: 75, goal: 50, m: s => s.stats.habitsDone },
+  { id: 'm200', icon: '◆', name: 'Máquina', desc: 'Completa 200 misiones.', xp: 200, goal: 200, m: s => s.stats.habitsDone },
+  { id: 'perfect', icon: '✓', name: 'Día perfecto', desc: 'Completa todas las misiones de un día.', xp: 30, goal: 1, m: s => s.stats.perfectDays },
+  { id: 'perfect10', icon: '✓', name: 'Diez de diez', desc: 'Consigue 10 días perfectos.', xp: 120, goal: 10, m: s => s.stats.perfectDays },
+  { id: 'streak3', icon: '🔥', name: 'En racha', desc: 'Racha de 3 días.', xp: 40, goal: 3, m: s => s.bestStreak },
+  { id: 'streak7', icon: '🔥', name: 'Semana de hierro', desc: 'Racha de 7 días.', xp: 80, goal: 7, m: s => s.bestStreak },
+  { id: 'streak21', icon: '🔥', name: 'Forja del hábito', desc: 'Racha de 21 días.', xp: 200, goal: 21, m: s => s.bestStreak },
+  { id: 'streak66', icon: '🔥', name: 'Inquebrantable', desc: 'Racha de 66 días.', xp: 500, goal: 66, m: s => s.bestStreak },
+  { id: 'hit1', icon: '⚔', name: 'Primer golpe', desc: 'Golpea a un jefe por primera vez.', xp: 20, goal: 1, m: s => s.stats.bossHits },
+  { id: 'kill1', icon: '☠', name: 'Cazador de jefes', desc: 'Derrota a tu primer jefe.', xp: 100, goal: 1, m: s => s.stats.bossKills },
+  { id: 'kill3', icon: '☠', name: 'Rompecreencias', desc: 'Derrota a 3 jefes.', xp: 250, goal: 3, m: s => s.stats.bossKills },
+  { id: 'surprise1', icon: '⚡', name: 'Imprevisible', desc: 'Completa una misión sorpresa.', xp: 50, goal: 1, m: s => s.stats.surprisesDone },
+  { id: 'surprise4', icon: '⚡', name: 'Listo para todo', desc: 'Completa 4 misiones sorpresa.', xp: 150, goal: 4, m: s => s.stats.surprisesDone },
+  { id: 'penance', icon: '⛓', name: 'Redención', desc: 'Cumple una misión de castigo.', xp: 30, goal: 1, m: s => s.stats.penaltiesDone },
+  { id: 'refl7', icon: '✎', name: 'Mirada interior', desc: 'Escribe 7 reflexiones.', xp: 60, goal: 7, m: s => s.stats.reflections },
+  { id: 'refl30', icon: '✎', name: 'Cronista', desc: 'Escribe 30 reflexiones.', xp: 150, goal: 30, m: s => s.stats.reflections },
+  { id: 'focus1', icon: '◷', name: 'Primera inmersión', desc: 'Termina una sesión de foco.', xp: 25, goal: 1, m: s => s.stats.focusSessions },
+  { id: 'focus600', icon: '◷', name: 'Diez horas de foco', desc: 'Acumula 600 minutos de foco.', xp: 200, goal: 600, m: s => s.stats.focusMinutes },
+  { id: 'breath5', icon: '◯', name: 'Pulmones de acero', desc: 'Haz 5 sesiones de respiración.', xp: 50, goal: 5, m: s => s.stats.breathSessions },
+  { id: 'lvl5', icon: 'D', name: 'Rango D', desc: 'Llega al nivel 5.', xp: 50, goal: 5, m: s => levelInfo(s.xp).lvl },
+  { id: 'lvl10', icon: 'C', name: 'Rango C', desc: 'Llega al nivel 10.', xp: 100, goal: 10, m: s => levelInfo(s.xp).lvl },
+  { id: 'day33', icon: '▲', name: 'Medio camino', desc: 'Llega al día 33 del programa.', xp: 150, goal: 33, m: () => programDay() },
+  { id: 'day66', icon: '▲', name: 'Despertar completado', desc: 'Llega al día 66 del programa.', xp: 500, goal: 66, m: () => programDay() },
+];
+
+function checkAchievements() {
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const a of ACHIEVEMENTS) {
+      if (S.achievements[a.id] || a.m(S) < a.goal) continue;
+      S.achievements[a.id] = today();
+      changed = true;
+      addEvent(`Logro desbloqueado: ${a.name}`, 'up');
+      systemModal('LOGRO DESBLOQUEADO', `<div class="emblem big-emblem on">${a.icon}</div><div class="big">${esc(a.name)}</div><p class="muted">${esc(a.desc)}</p><p class="xp-chip">+${a.xp} XP</p>`, 'gold');
+      gainXP(a.xp, null, 0, true);
+    }
+  }
+}
+function emblemsPanel() {
+  const got = ACHIEVEMENTS.filter(a => S.achievements[a.id]).length;
+  const tiles = ACHIEVEMENTS.map(a => `<button class="emblem ${S.achievements[a.id] ? 'on' : ''}" data-act="open-ach" data-id="${a.id}" title="${esc(a.name)}">${a.icon}</button>`).join('');
+  return `<div class="panel gold"><div class="row between"><p class="sys-title">Emblemas</p><span class="muted small">${got}/${ACHIEVEMENTS.length}</span></div><div class="emblems">${tiles}</div></div>`;
+}
+function openAchievement(id) {
+  const a = ACHIEVEMENTS.find(x => x.id === id);
+  if (!a) return;
+  const cur = Math.min(a.m(S), a.goal);
+  const when = S.achievements[a.id];
+  openModal(`<div class="panel gold"><p class="sys-title">${when ? 'Logro desbloqueado' : 'Logro bloqueado'}</p>
+    <div class="sys-banner"><div class="emblem big-emblem ${when ? 'on' : ''}">${a.icon}</div><div class="big">${esc(a.name)}</div><p class="muted">${esc(a.desc)}</p>
+    ${when ? `<p class="small">Conseguido el ${fmtDate(when)}</p>` : `<div class="bar"><i style="width:${cur / a.goal * 100}%"></i></div><p class="muted small">${cur} / ${a.goal}</p>`}
+    <p class="xp-chip">Recompensa: +${a.xp} XP</p></div>
+    <button class="btn block" data-act="close-modal">Cerrar</button></div>`);
+}
+
+/* ======================= Temporizador de foco ======================= */
+const FOCUS_PRESETS = [15, 25, 45, 60, 90];
+let audioCtx = null;
+function unlockAudio() {
+  try { audioCtx ||= new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch {}
+}
+function beep(times = 3) {
+  if (!audioCtx) return;
+  for (let i = 0; i < times; i++) {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    const t0 = audioCtx.currentTime + i * 0.35;
+    o.type = 'triangle'; o.frequency.value = 660;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.3, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
+    o.connect(g).connect(audioCtx.destination); o.start(t0); o.stop(t0 + 0.32);
+  }
+}
+const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };
+const RING_C = 2 * Math.PI * 88;
+
+function renderFocus() {
+  const f = S.focus;
+  const L = S.log[today()] || {};
+  let html = '';
+  if (f && (f.mode === 'work' || f.mode === 'break')) {
+    const total = f.endAt - f.startAt, left = f.endAt - Date.now();
+    const h = f.habitId && S.habits.find(x => x.id === f.habitId);
+    html += `<div class="panel ${f.mode === 'break' ? 'purple' : ''}"><p class="sys-title">${f.mode === 'work' ? 'Sesión de foco' : 'Descanso'}</p>
+      <div class="ring-wrap"><svg viewBox="0 0 200 200" class="ring"><circle cx="100" cy="100" r="88" class="ring-bg"/>
+      <circle cx="100" cy="100" r="88" class="ring-fg ${f.mode}" id="focus-ring" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C * (1 - Math.min(1, (total - left) / total))}"/></svg>
+      <div class="ring-time" id="focus-time">${mmss(left)}</div></div>
+      ${f.mode === 'work' ? `<p class="muted" style="text-align:center">${ATTRS[f.attr].icon} ${ATTRS[f.attr].name} · +${f.minutes} XP al terminar${h ? `<br>Completará: <b>${esc(h.name)}</b>` : ''}</p>
+      <button class="btn ghost block" data-act="focus-cancel">Abandonar</button>` : `<button class="btn ghost block" data-act="focus-skip-break">Terminar descanso</button>`}
+      <p class="muted small" style="margin-bottom:0">Puedes cerrar la app: al volver, el tiempo sigue contando y recibirás el XP si ya terminó.</p></div>`;
+  } else if (f && f.mode === 'rest-offer') {
+    html += `<div class="panel gold"><p class="sys-title">Sesión completada</p><p style="margin-top:0">${f.minutes} minutos de foco. ¿Descansas?</p>
+      <div class="row"><button class="btn grow" data-act="focus-break" data-min="5">5 min</button><button class="btn grow" data-act="focus-break" data-min="10">10 min</button><button class="btn ghost grow" data-act="focus-skip-break">Saltar</button></div></div>`;
+  } else {
+    const min = ui.focusMin || 25;
+    const t = today();
+    const Ld = S.log[t] || { done: {} };
+    const pending = activeHabits(t).filter(h => !Ld.done[h.id]);
+    html += `<div class="panel"><p class="sys-title">Sesión de foco</p>
+      <p class="muted" style="margin-top:0">Trabajo profundo sin distracciones. Ganas 1 XP por minuto.</p>
+      <label class="f">Duración</label><div class="chips">${FOCUS_PRESETS.map(m => `<button class="chip ${m === min ? 'on' : ''}" data-act="focus-preset" data-min="${m}">${m} min</button>`).join('')}</div>
+      <label class="f">Atributo que entrenas</label><div class="chips" id="f-attr">${Object.entries(ATTRS).map(([k, a]) => `<button class="chip ${k === (ui.focusAttr || 'oficio') ? 'on' : ''}" data-v="${k}">${a.icon} ${a.name}</button>`).join('')}</div>
+      <label class="f">Al terminar, completar misión (opcional)</label>
+      <select class="input" id="f-habit"><option value="">Ninguna</option>${pending.map(h => `<option value="${h.id}">${esc(h.name)}</option>`).join('')}</select>
+      <button class="btn block" style="margin-top:14px" data-act="focus-start">▶ Empezar ${min} min</button>
+      <p class="muted small" style="margin-bottom:0">Hoy: ${L.focusMin || 0} min · Total: ${S.stats.focusMinutes} min en ${S.stats.focusSessions} sesiones</p></div>`;
+  }
+  const p = ui.breath || 'box';
+  html += `<div class="panel purple"><p class="sys-title">Respiración guiada</p>
+    <p class="muted" style="margin-top:0">Para bajar revoluciones antes de entrenar, trabajar o dormir. +${BREATH_XP} XP · Espíritu +1.</p>
+    <div class="chips">${Object.entries(BREATH).map(([k, b]) => `<button class="chip ${k === p ? 'on' : ''}" data-act="breath-pattern" data-p="${k}">${b.name}</button>`).join('')}</div>
+    <p class="muted small">${esc(BREATH[p].desc)}</p>
+    <button class="btn block" data-act="breath-start">◯ Empezar</button></div>`;
+  return html;
+}
+// selección de atributo en la pantalla de foco
+document.addEventListener('click', e => {
+  const c = e.target.closest('#f-attr .chip');
+  if (!c) return;
+  ui.focusAttr = c.dataset.v;
+  document.querySelectorAll('#f-attr .chip').forEach(x => x.classList.toggle('on', x === c));
+});
+
+function startFocus() {
+  unlockAudio();
+  const min = ui.focusMin || 25;
+  const now = Date.now();
+  S.focus = { mode: 'work', minutes: min, startAt: now, endAt: now + min * 60000, attr: ui.focusAttr || 'oficio', habitId: document.getElementById('f-habit')?.value || '' };
+  save(); render();
+}
+function startBreak(min) {
+  unlockAudio();
+  const now = Date.now();
+  S.focus = { mode: 'break', minutes: min, startAt: now, endAt: now + min * 60000 };
+  save(); render();
+}
+function cancelFocus() {
+  if (S.focus?.mode === 'work') addEvent(`Sesión de foco abandonada (${S.focus.minutes} min)`, 'down');
+  S.focus = null; save(); render();
+}
+function tickFocus() {
+  const f = S.focus;
+  if (!f || (f.mode !== 'work' && f.mode !== 'break')) return;
+  const left = f.endAt - Date.now();
+  if (left <= 0) return finishFocus();
+  const el = document.getElementById('focus-time');
+  if (el) el.textContent = mmss(left);
+  const ring = document.getElementById('focus-ring');
+  if (ring) ring.setAttribute('stroke-dashoffset', RING_C * (1 - (f.endAt - f.startAt - left) / (f.endAt - f.startAt)));
+}
+function finishFocus() {
+  const f = S.focus;
+  beep();
+  if (f.mode === 'break') {
+    S.focus = null; toast('Descanso terminado. A por la siguiente.'); save(); render(); return;
+  }
+  S.focus = { mode: 'rest-offer', minutes: f.minutes };
+  S.stats.focusSessions++;
+  S.stats.focusMinutes += f.minutes;
+  const L = dayLog(today());
+  L.focusMin = (L.focusMin || 0) + f.minutes;
+  const pts = Math.max(1, Math.round(f.minutes / 25));
+  gainXP(f.minutes, f.attr, pts, true);
+  addEvent(`Sesión de foco: ${f.minutes} min (+${f.minutes} XP)`, 'up');
+  let extra = '';
+  const h = f.habitId && S.habits.find(x => x.id === f.habitId);
+  if (h && !L.done[h.id] && activeHabits(today()).some(x => x.id === h.id)) {
+    extra = `<p>Misión completada: <b>${esc(h.name)}</b></p>`;
+    toggleHabit(h.id); // guarda y pinta
+  }
+  systemModal('SESIÓN DE FOCO COMPLETADA', `<div class="big">${f.minutes} min</div>${extra}<p class="xp-chip">+${f.minutes} XP · ${ATTRS[f.attr].name} +${pts}</p>`);
+  save(); render();
+}
+
+/* ======================= Respiración guiada ======================= */
+const BREATH_XP = 10;
+const BREATH = {
+  box: { name: 'Caja 4-4-4-4', desc: 'Inhala 4 s, mantén 4, exhala 4, mantén 4. Cuatro rondas (~1 min). Calma y foco.', rounds: 4, phases: [['Inhala', 4, 'in'], ['Mantén', 4, 'hold'], ['Exhala', 4, 'out'], ['Mantén', 4, 'hold']] },
+  relax: { name: 'Relajación 4-7-8', desc: 'Inhala 4 s, mantén 7, exhala 8. Cuatro rondas (~1,5 min). Ideal antes de dormir.', rounds: 4, phases: [['Inhala', 4, 'in'], ['Mantén', 7, 'hold'], ['Exhala', 8, 'out']] },
+  coherence: { name: 'Coherencia 5-5', desc: 'Inhala 5 s, exhala 5. Doce ciclos (2 min). Equilibra el ritmo cardiaco.', rounds: 12, phases: [['Inhala', 5, 'in'], ['Exhala', 5, 'out']] },
+};
+let breathRun = null;
+function startBreath() {
+  const b = BREATH[ui.breath || 'box'];
+  breathRun = { b, round: 0, phase: -1, timers: [] };
+  openModal(`<div class="panel purple"><p class="sys-title">${esc(b.name)}</p><div class="sys-banner">
+    <div class="breath-stage"><div class="breath-circle" id="b-circle"></div><div class="breath-label"><b id="b-phase">Prepárate</b><span id="b-count">3</span></div></div>
+    <p class="muted small" id="b-round">Ronda 1 / ${b.rounds}</p></div>
+    <button class="btn ghost block" data-act="breath-stop">Parar</button></div>`);
+  let c = 3;
+  const pre = setInterval(() => { c--; const el = document.getElementById('b-count'); if (el) el.textContent = c || ''; if (c <= 0) { clearInterval(pre); nextBreathPhase(); } }, 1000);
+  breathRun.timers.push(pre);
+}
+function nextBreathPhase() {
+  const r = breathRun;
+  if (!r) return;
+  r.phase++;
+  if (r.phase >= r.b.phases.length) { r.phase = 0; r.round++; }
+  if (r.round >= r.b.rounds) return stopBreath(true);
+  const [label, secs, kind] = r.b.phases[r.phase];
+  const circle = document.getElementById('b-circle');
+  if (!circle) return stopBreath(false);
+  circle.style.transitionDuration = `${secs}s`;
+  if (kind === 'in') circle.classList.add('big');
+  if (kind === 'out') circle.classList.remove('big');
+  circle.dataset.kind = kind;
+  document.getElementById('b-phase').textContent = label;
+  document.getElementById('b-round').textContent = `Ronda ${r.round + 1} / ${r.b.rounds}`;
+  let left = secs;
+  document.getElementById('b-count').textContent = left;
+  const iv = setInterval(() => { left--; const el = document.getElementById('b-count'); if (el && left > 0) el.textContent = left; }, 1000);
+  r.timers.push(iv);
+  r.timers.push(setTimeout(() => { clearInterval(iv); nextBreathPhase(); }, secs * 1000));
+}
+function stopBreath(completed) {
+  if (!breathRun) return;
+  breathRun.timers.forEach(t => { clearInterval(t); clearTimeout(t); });
+  breathRun = null;
+  closeModal();
+  if (completed) {
+    S.stats.breathSessions++;
+    gainXP(BREATH_XP, 'espiritu', 1);
+    addEvent('Sesión de respiración completada', 'up');
+    save(); render();
+  }
 }
 
 /* ======================= Onboarding ======================= */
@@ -685,7 +947,7 @@ function importData(file) {
       const data = JSON.parse(r.result);
       if (!data || !data.startDate || !Array.isArray(data.habits)) throw new Error('formato');
       confirmModal('Importar copia', 'Esto reemplazará todos tus datos actuales por los de la copia.', () => {
-        S = Object.assign(defaultState(), data); save(); processDays(); render(); toast('Copia restaurada');
+        S = fromData(data); save(); processDays(); render(); toast('Copia restaurada');
       }, 'Importar');
     } catch { toast('El archivo no es una copia válida', true); }
   };
@@ -702,6 +964,15 @@ document.addEventListener('click', e => {
   if (act === 'bg-close') { if (e.target === el && !el.querySelector('.sys-banner')) closeModal(); return; }
   switch (act) {
     case 'close-modal': closeModal(); break;
+    case 'focus-preset': ui.focusMin = +el.dataset.min; render(); break;
+    case 'focus-start': startFocus(); break;
+    case 'focus-cancel': confirmModal('Abandonar sesión', 'Si paras ahora no recibirás XP por esta sesión.', cancelFocus, 'Abandonar'); break;
+    case 'focus-skip-break': S.focus = null; save(); render(); break;
+    case 'focus-break': startBreak(+el.dataset.min); break;
+    case 'breath-pattern': ui.breath = el.dataset.p; render(); break;
+    case 'breath-start': startBreath(); break;
+    case 'breath-stop': stopBreath(false); break;
+    case 'open-ach': openAchievement(el.dataset.id); break;
     case 'habit': toggleHabit(id); break;
     case 'penalty': completePenalty(); break;
     case 'surprise': completeSurprise(); break;
@@ -759,10 +1030,12 @@ setInterval(() => {
   refreshIfNewDay();
   const el = document.getElementById('sp-timer');
   if (el) el.textContent = timeLeft();
+  tickFocus();
 }, 1000);
 
 /* ======================= Inicio ======================= */
 processDays();
+tickFocus();
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
