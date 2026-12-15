@@ -445,7 +445,7 @@ input[type=checkbox] { accent-color: var(--amber); width: 22px; height: 22px; }
 .evo .avatar-svg { width: 100%; background: #15120e; border: 2px solid var(--ink); border-radius: 3px; }
 .evo b { display: block; color: var(--text); font-size: 9px; margin-top: 3px; letter-spacing: .5px; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
 .evo.cur .avatar-svg { border-color: var(--amber); box-shadow: 2px 2px 0 var(--ink); }
-.evo.locked .avatar-svg g { filter: brightness(0); opacity: .55; }
+.evo.locked .avatar-svg .av-body { filter: brightness(0); opacity: .6; }
 .evo.locked b { color: var(--muted); }
 .evo-up { width: 130px; margin: 6px auto 8px; }
 .evo-up .avatar-svg { width: 100%; background: radial-gradient(circle at 50% 40%, #3a2f22, #15120e 70%); border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
