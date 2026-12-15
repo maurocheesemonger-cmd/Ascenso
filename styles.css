@@ -420,3 +420,33 @@ input[type=checkbox] { accent-color: var(--amber); width: 22px; height: 22px; }
 .step.done .grow { color: var(--muted); text-decoration: line-through; }
 .tabbar button { letter-spacing: .5px; }
 .goal-banner .grow { display: block; min-width: 0; } .goal-banner .mini-bar { display: block; width: 100%; }
+
+/* ---------- Protagonista ---------- */
+.hero-grid { display: grid; grid-template-columns: 1fr 132px; gap: 8px; align-items: center; }
+.hero-info h1 { margin: 0; }
+.form-name { font-family: var(--mono); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--amber); margin-top: 6px; }
+.hero-avatar { position: relative; padding: 0; margin: -6px -4px -2px 0; background:
+    repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 2px, transparent 2px 4px), radial-gradient(circle at 50% 40%, #3a2f22, #15120e 70%);
+  border: 2px solid var(--ink); border-radius: 3px; box-shadow: 4px 4px 0 var(--ink); cursor: pointer; overflow: visible; }
+.hero-avatar .avatar-svg { display: block; width: 100%; height: auto; }
+.hero-avatar .rank-badge { position: absolute; top: -12px; right: -10px; width: 38px; height: 38px; font-size: 20px; }
+.avatar-svg .av-body { animation: avfloat 4s ease-in-out infinite; transform-origin: 60px 142px; }
+.avatar-svg .av-eyes { animation: aveyes 5s infinite; }
+.avatar-svg .av-aura { animation: avaura 3s ease-in-out infinite; transform-origin: 60px 70px; }
+.avatar-svg .av-p { animation: avp 2.6s ease-in-out infinite; }
+@keyframes avfloat { 50% { transform: translateY(-2px); } }
+@keyframes aveyes { 0%, 92%, 100% { opacity: 1; } 95% { opacity: .15; } }
+@keyframes avaura { 50% { opacity: .55; transform: scale(1.03); } }
+@keyframes avp { 50% { transform: translateY(-6px); opacity: .3; } }
+.evo-hero { display: grid; grid-template-columns: 110px 1fr; gap: 12px; align-items: center; margin-bottom: 14px; }
+.evo-hero .avatar-svg { width: 100%; background: radial-gradient(circle at 50% 40%, #3a2f22, #15120e 70%); border: 2px solid var(--ink); }
+.evo-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.evo { text-align: center; font-family: var(--mono); font-size: 9px; color: var(--muted); }
+.evo .avatar-svg { width: 100%; background: #15120e; border: 2px solid var(--ink); border-radius: 3px; }
+.evo b { display: block; color: var(--text); font-size: 9px; margin-top: 3px; letter-spacing: .5px; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
+.evo.cur .avatar-svg { border-color: var(--amber); box-shadow: 2px 2px 0 var(--ink); }
+.evo.locked .avatar-svg g { filter: brightness(0); opacity: .55; }
+.evo.locked b { color: var(--muted); }
+.evo-up { width: 130px; margin: 6px auto 8px; }
+.evo-up .avatar-svg { width: 100%; background: radial-gradient(circle at 50% 40%, #3a2f22, #15120e 70%); border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
+@media (prefers-reduced-motion: reduce) { .avatar-svg * { animation: none !important; } }

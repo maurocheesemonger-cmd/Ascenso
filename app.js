@@ -246,15 +246,83 @@ function gainXP(amount, attr, pts = 0, silent = false) {
   if (!silent) toast(`${amount >= 0 ? '+' : ''}${amount} XP${attr && pts ? ` · ${ATTRS[attr].name} ${pts > 0 ? '+' : ''}${pts}` : ''}`, amount < 0);
   if (after.lvl > before.lvl) {
     addEvent(`Subiste al nivel ${after.lvl}`, 'up');
+    const fB = formIndex(before.lvl), fA = formIndex(after.lvl);
+    const evo = fA > fB ? `<div class="evo-up">${myAvatar(after.lvl)}</div><div class="muted small">EVOLUCIÓN · NUEVA FORMA</div><div class="big">${FORMS[fA].name}</div><p class="muted">${esc(FORMS[fA].desc)}</p>` : '';
+    if (fA > fB) addEvent(`Evolución: ${FORMS[fA].name}`, 'up');
     if (rankAfter.r !== rankBefore.r) {
       addEvent(`Nuevo rango: ${rankAfter.r}`, 'up');
-      systemModal('NUEVO RANGO', `<div class="rank-badge r-${rankAfter.r}" style="margin:10px auto">${rankAfter.r}</div><div class="big">${esc(rankAfter.title)}</div><p class="muted">Has alcanzado el rango ${rankAfter.r}.</p>`);
+      systemModal('NUEVO RANGO', `${evo}<div class="rank-badge r-${rankAfter.r}" style="margin:10px auto">${rankAfter.r}</div><div class="big">${esc(rankAfter.title)}</div><p class="muted">Has alcanzado el rango ${rankAfter.r}.</p>`);
+    } else if (evo) {
+      systemModal('EVOLUCIÓN', `${evo}<p class="muted">Nivel ${after.lvl}.</p>`);
     } else {
       systemModal('SUBIDA DE NIVEL', `<div class="big">Nivel ${after.lvl}</div><p class="muted">Sigue así, cazador.</p>`);
     }
   } else if (after.lvl < before.lvl) {
     addEvent(`Bajaste al nivel ${after.lvl}`, 'down');
   }
+}
+
+/* ======================= Protagonista ======================= */
+const FORMS = [
+  { name: 'Despertado', desc: 'Acabas de abrir los ojos. Sin equipo, solo la decisión de empezar.' },
+  { name: 'Iniciado', desc: 'Primera prenda ganada: la bufanda de quien ya no se rinde el primer día.' },
+  { name: 'Rastreador', desc: 'Un visor que te deja ver lo que antes ignorabas: tus patrones.' },
+  { name: 'Cazador', desc: 'Primera hombrera y correa de equipo. Ya sales a cazar a diario.' },
+  { name: 'Veterano', desc: 'Armadura completa en el pecho. Las misiones ya no te asustan.' },
+  { name: 'Élite', desc: 'Tu armadura se enciende con circuitos. Máscara de combate.' },
+  { name: 'Campeón', desc: 'La capucha se forja con cuernos. Los jefes empiezan a temerte.' },
+  { name: 'Paladín', desc: 'Una hoja a la espalda. Has convertido la disciplina en un arma.' },
+  { name: 'Ascendido', desc: 'Un aura te rodea. Lo que antes costaba ahora es quien eres.' },
+  { name: 'Leyenda', desc: 'Corona de luz. Ya no persigues el cambio: lo irradias.' },
+];
+const formIndex = lvl => Math.min(FORMS.length - 1, Math.floor(lvl / 5));
+const formMinLvl = i => Math.max(1, i * 5);
+const CLASS_HEX = { cuerpo: '#87a06a', mente: '#6e9e98', disciplina: '#e5a54b', espiritu: '#8c7db3', oficio: '#c56f7c', balanced: '#d8693a', none: '#b7aa92' };
+let avatarSeq = 0;
+function avatarSVG(stage, accent = '#e5a54b', extra = '') {
+  const id = 'av' + (++avatarSeq);
+  const ink = '#070605', st = `stroke="${ink}" stroke-width="3" stroke-linejoin="round"`;
+  const hood = stage >= 2 ? '#3b342e' : '#5a5046', body = stage >= 2 ? '#2e2823' : '#4a4139';
+  const metal = '#6b6258', metal2 = '#8a8174', trim = stage >= 9 ? '#e5c46b' : accent;
+  let g = '';
+  // aura y halo (detrás)
+  if (stage >= 8) g += `<path d="M60 2 L72 20 L94 10 L92 34 L116 36 L104 58 L118 80 L100 92 L112 120 L8 120 L20 92 L2 80 L16 58 L4 36 L28 34 L26 10 L48 20 Z" fill="${accent}" opacity=".22" stroke="${accent}" stroke-width="1.5" class="av-aura"/>`;
+  if (stage >= 7) g += `<path d="M98 2 L106 8 L46 98 L38 92 Z" fill="${metal2}" ${st}/><path d="M86 18 L108 32" stroke="${ink}" stroke-width="7" stroke-linecap="round"/><path d="M86 18 L108 32" stroke="${trim}" stroke-width="3" stroke-linecap="round"/>`;
+  // cuerpo
+  g += `<path d="M8 142 L13 112 Q20 95 40 91 L80 91 Q100 95 107 112 L112 142 Z" fill="${body}" ${st}/>`;
+  if (stage >= 2) g += `<path d="M60 96 L60 142" stroke="${ink}" stroke-width="2"/><path d="M60 96 L60 142" stroke="${accent}" stroke-width="1" opacity=".6"/>`;
+  if (stage >= 3) g += `<path d="M28 104 L88 142 L76 142 L24 112 Z" fill="#241c15" ${st}/>`;
+  if (stage >= 4) g += `<path d="M42 102 L78 102 L75 130 L60 138 L45 130 Z" fill="${metal}" ${st}/>`;
+  if (stage >= 5) g += `<path d="M50 110 L56 116 L56 126 M70 110 L64 116 L64 126 M60 104 L60 112" stroke="${accent}" stroke-width="2" fill="none" class="av-glow" filter="url(#${id}g)"/>`;
+  if (stage >= 3) g += `<path d="M8 122 Q10 96 36 92 L44 108 Q26 110 16 126 Z" fill="${metal}" ${st}/>`;
+  if (stage >= 4) g += `<path d="M112 122 Q110 96 84 92 L76 108 Q94 110 104 126 Z" fill="${metal}" ${st}/>`;
+  if (stage >= 5) g += `<path d="M14 116 L30 100 M106 116 L90 100" stroke="${accent}" stroke-width="2" class="av-glow" filter="url(#${id}g)"/>`;
+  // capucha
+  if (stage >= 6) g += `<path d="M38 36 L22 6 L46 26 Z" fill="${hood}" ${st}/><path d="M82 36 L98 6 L74 26 Z" fill="${hood}" ${st}/>`;
+  g += `<path d="M60 16 Q29 18 27 54 Q26 80 36 96 L84 96 Q94 80 93 54 Q91 18 60 16 Z" fill="${hood}" ${st}/>`;
+  g += `<path d="M60 34 Q41 35 40 60 Q40 80 50 90 L70 90 Q80 80 80 60 Q79 35 60 34 Z" fill="#120e0b" ${stage >= 4 ? `stroke="${trim}" stroke-width="2"` : `stroke="${ink}" stroke-width="2"`}/>`;
+  // ojos / visor
+  if (stage >= 2) g += `<rect x="43" y="55" width="34" height="10" rx="2" fill="#0c1514" stroke="${ink}" stroke-width="2"/><rect x="46" y="58" width="28" height="4" fill="${accent}" class="av-eyes" filter="url(#${id}g)"/>`;
+  else g += `<rect x="48" y="58" width="7" height="${stage ? 4 : 3}" fill="${accent}" opacity="${stage ? 1 : .6}" class="av-eyes"/><rect x="65" y="58" width="7" height="${stage ? 4 : 3}" fill="${accent}" opacity="${stage ? 1 : .6}" class="av-eyes"/>`;
+  if (stage >= 5) g += `<path d="M46 72 L74 72 L71 87 L49 87 Z" fill="${metal}" stroke="${ink}" stroke-width="2"/><path d="M50 79 L70 79" stroke="${accent}" stroke-width="1.5"/>`;
+  // bufanda
+  if (stage >= 1) g += `<path d="M78 96 L92 126 L82 129 L70 100 Z" fill="${stage >= 9 ? trim : '#d8693a'}" ${st}/><path d="M32 86 Q60 100 88 86 L90 99 Q60 114 30 99 Z" fill="${stage >= 9 ? trim : '#d8693a'}" ${st}/>`;
+  if (stage >= 9) g += `<ellipse cx="60" cy="9" rx="22" ry="5" fill="none" stroke="${trim}" stroke-width="3" class="av-glow" filter="url(#${id}g)"/>
+    <rect x="10" y="30" width="4" height="4" fill="${trim}" class="av-p"/><rect x="104" y="48" width="4" height="4" fill="${trim}" class="av-p" style="animation-delay:.7s"/><rect x="16" y="76" width="3" height="3" fill="${accent}" class="av-p" style="animation-delay:1.4s"/><rect x="100" y="16" width="3" height="3" fill="${accent}" class="av-p" style="animation-delay:2s"/>`;
+  return `<svg viewBox="0 0 120 142" class="avatar-svg ${extra}" aria-label="Protagonista: ${FORMS[stage].name}"><defs><filter id="${id}g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g class="av-body">${g}</g></svg>`;
+}
+function myAvatar(lvl = levelInfo(S.xp).lvl, extra = '') {
+  return avatarSVG(formIndex(lvl), CLASS_HEX[hunterClass().key] || '#e5a54b', extra);
+}
+function evolutionModal() {
+  const lvl = levelInfo(S.xp).lvl, cur = formIndex(lvl);
+  const acc = CLASS_HEX[hunterClass().key] || '#e5a54b';
+  const next = cur < FORMS.length - 1 ? formMinLvl(cur + 1) : null;
+  openModal(`<div class="panel"><div class="row between"><p class="sys-title">Evolución</p><button class="btn sm ghost" data-act="close-modal">✕</button></div>
+    <div class="evo-hero">${avatarSVG(cur, acc)}<div><div class="class-name" style="margin:0">${FORMS[cur].name}</div><p class="muted small" style="margin:4px 0">${esc(FORMS[cur].desc)}</p>
+    <p class="small" style="margin:0">${next ? `Próxima forma en el <b>nivel ${next}</b> (te faltan ${next - lvl}).` : 'Forma final alcanzada.'}</p>
+    <p class="muted small" style="margin:6px 0 0">El color de tu energía viene de tu clase: <b>${esc(hunterClass().name)}</b>.</p></div></div>
+    <div class="evo-grid">${FORMS.map((f, i) => `<div class="evo ${i > cur ? 'locked' : ''} ${i === cur ? 'cur' : ''}">${avatarSVG(i, acc)}<b>${i > cur ? '???' : f.name}</b><span>Nv ${formMinLvl(i)}</span></div>`).join('')}</div></div>`);
 }
 
 /* ======================= Lógica de días ======================= */
@@ -599,12 +667,13 @@ function statusPanel() {
     </div>
     <div class="dayhead">${pd <= PROGRAM_DAYS ? `DÍA ${pd}<small>/${PROGRAM_DAYS}</small>` : 'DESPERTADO'}</div>
     <div class="panel hero">
-      <div class="row between">
+      <div class="hero-grid"><div class="hero-info">
         <h1>${esc(S.profile.name || 'Cazador')}</h1>
-        <div class="rank-badge r-${rk.r}">${rk.r}</div>
+        <div class="lv"><span>LV</span>${li.lvl}</div>
+        <div class="muted small">${esc(rk.title)} · ${li.cur}/${li.need} XP</div>
+        <div class="form-name">◇ ${FORMS[formIndex(li.lvl)].name}</div>
       </div>
-      <div class="lv"><span>LV</span>${li.lvl}</div>
-      <div class="muted small">${esc(rk.title)} · ${li.cur}/${li.need} XP</div>
+      <button class="hero-avatar" data-act="evolution" aria-label="Ver evolución">${myAvatar(li.lvl)}<div class="rank-badge r-${rk.r}">${rk.r}</div></button></div>
       <div class="segbar">${bar}</div>
       <div class="minis">${mini}</div>
     </div>`;
@@ -1897,6 +1966,7 @@ document.addEventListener('click', e => {
     case 'delete-boss': closeModal(); confirmModal('Eliminar jefe', 'Se borrará el jefe y su historial.', () => { S.bosses = S.bosses.filter(b => b.id !== id); save(); render(); }, 'Eliminar'); break;
     case 'new-habit': habitModal(null, el.dataset.goal || ''); break;
     case 'goal-new': goalModal(null); break;
+    case 'evolution': evolutionModal(); break;
     case 'goal-edit': goalModal(id); break;
     case 'goal-save': saveGoal(id || null); break;
     case 'goal-del': confirmModal('Eliminar propósito', 'Se borra el propósito y sus subpropósitos. Las misiones enlazadas se quedan, pero sin enlace.', () => deleteGoal(id), 'Eliminar'); break;
