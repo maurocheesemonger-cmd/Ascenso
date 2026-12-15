@@ -184,7 +184,7 @@ function defaultState() {
     lastProcessed: null,
     milestonesSeen: [],
     events: [],
-    stats: { habitsDone: 0, perfectDays: 0, reflections: 0, bossHits: 0, bossKills: 0, surprisesDone: 0, penaltiesDone: 0, focusSessions: 0, focusMinutes: 0, breathSessions: 0, meditSessions: 0, meditMinutes: 0, workouts: 0, booksDone: 0, journalEntries: 0 },
+    stats: { habitsDone: 0, perfectDays: 0, reflections: 0, bossHits: 0, bossKills: 0, surprisesDone: 0, penaltiesDone: 0, focusSessions: 0, focusMinutes: 0, breathSessions: 0, meditSessions: 0, meditMinutes: 0, workouts: 0, booksDone: 0, journalEntries: 0, goalSteps: 0, goalsDone: 0 },
     achievements: {}, // id -> fecha
     focus: null,      // temporizador en curso { mode, minutes, startAt, endAt, attr, habitId }
   };
@@ -213,6 +213,7 @@ function migrate(st, backfill) {
   }
   st.stats = { ...base, ...st.stats };
   st.achievements ||= {};
+  st.goals ||= [];
   return st;
 }
 function save() {
@@ -583,7 +584,7 @@ function render() {
   if (!S.startDate) { bar.classList.add('hidden'); app.innerHTML = renderOnboarding(); return; }
   bar.classList.remove('hidden');
   bar.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.tab === ui.tab));
-  app.innerHTML = { missions: renderMissions, bosses: renderBosses, focus: renderTools, progress: renderProgress, system: renderSystem }[ui.tab]();
+  app.innerHTML = { missions: renderMissions, goals: renderGoals, bosses: renderBosses, focus: renderTools, progress: renderProgress, system: renderSystem }[ui.tab]();
 }
 
 function statusPanel() {
@@ -615,6 +616,7 @@ function renderMissions() {
   const sp = todaysSurprise();
   const prompt = REFLECTION_PROMPTS[diffDays('2026-01-01', t) % REFLECTION_PROMPTS.length];
   let html = statusPanel();
+  html += mainGoalBanner();
 
   if (L.penalty) {
     html += `<div class="panel danger"><p class="sys-title">Misión de castigo</p>
@@ -765,8 +767,10 @@ function renderSystem() {
 }
 
 const UNITS = ['páginas', 'min', 'km', 'pasos', 'vasos', 'reps', 'veces'];
-function habitModal(id) {
-  const h = id ? S.habits.find(x => x.id === id) : { name: '', attr: 'cuerpo', diff: 2, days: [] };
+function habitModal(id, goalId = '') {
+  const g0 = goalId && S.goals.find(g => g.id === goalId);
+  const h = id ? S.habits.find(x => x.id === id) : { name: '', attr: g0?.attr || 'cuerpo', diff: 2, days: [], goalId };
+  const goalOpts = S.goals.filter(g => !g.doneAt || g.id === h.goalId);
   const days = h.days?.length ? h.days : [0, 1, 2, 3, 4, 5, 6];
   const weekly = !!h.perWeek;
   openModal(`<div class="panel"><p class="sys-title">${id ? 'Editar' : 'Nueva'} misión</p>
@@ -782,6 +786,7 @@ function habitModal(id) {
     <div id="h-days-wrap" class="${weekly ? 'hidden' : ''}" style="margin-top:8px"><div class="chips" id="h-days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="chip ${days.includes(i) ? 'on' : ''}" data-v="${i}">${WEEKDAYS[i]}</button>`).join('')}</div></div>
     <div id="h-week-wrap" class="${weekly ? '' : 'hidden'}" style="margin-top:8px"><div class="chips" id="h-per">${[1, 2, 3, 4, 5, 6].map(n => `<button class="chip ${(h.perWeek || 3) === n ? 'on' : ''}" data-v="${n}">${n}×</button>`).join('')}</div>
       <p class="muted small">Aparece todos los días. En Modo Duro, se evalúa el domingo.</p></div>
+    ${goalOpts.length ? `<label class="f">Propósito al que suma (opcional)</label><select class="input" id="h-goal"><option value="">Ninguno</option>${goalOpts.map(g => `<option value="${g.id}" ${h.goalId === g.id ? 'selected' : ''}>${g.main ? '★ ' : ''}${esc(g.title)} (${g.year})</option>`).join('')}</select>` : ''}
     <div class="row" style="margin-top:16px">${id ? `<button class="btn red sm" data-act="delete-habit" data-id="${id}">Eliminar</button>` : ''}<span class="grow"></span>
     <button class="btn ghost" data-act="close-modal">Cancelar</button><button class="btn" data-act="save-habit" data-id="${id || ''}">Guardar</button></div></div>`);
   const single = sel => document.querySelectorAll(`${sel} .chip`).forEach(c => c.onclick = () => { document.querySelectorAll(`${sel} .chip`).forEach(x => x.classList.remove('on')); c.classList.add('on'); });
@@ -807,7 +812,8 @@ function saveHabit(id) {
     if (!days.length) { toast('Elige al menos un día', true); return; }
     if (days.length === 7) days = [];
   }
-  const data = { name, attr, diff, days, perWeek, target, unit };
+  const goalId = document.getElementById('h-goal')?.value || null;
+  const data = { name, attr, diff, days, perWeek, target, unit, goalId };
   if (id) Object.assign(S.habits.find(x => x.id === id), data);
   else S.habits.push({ id: uid(), ...data, createdAt: today(), archivedAt: null });
   save(); closeModal(); render();
@@ -821,6 +827,171 @@ function deleteHabit(id) {
   const L = S.log[today()];
   if (L?.done[id]) { delete L.done[id]; S.stats.habitsDone = Math.max(0, S.stats.habitsDone - 1); gainXP(-DIFFS[h.diff].xp, h.attr, -DIFFS[h.diff].pts, true); }
   save(); closeModal(); render();
+}
+
+/* ======================= Propósitos del año ======================= */
+const STEP_XP = 30, GOAL_XP = 300;
+const thisYear = () => +today().slice(0, 4);
+const defaultGoalYear = () => (new Date().getMonth() === 11 ? thisYear() + 1 : thisYear());
+function goalHabits(g) { return S.habits.filter(h => h.goalId === g.id && !h.archivedAt); }
+function goalProgress(g) {
+  const n = g.steps.length, d = g.steps.filter(x => x.doneAt).length;
+  return { n, d, pct: g.doneAt ? 100 : n ? Math.round(d / n * 100) : 0 };
+}
+function goalConsistency(g) {
+  const days = []; for (let i = 29; i >= 0; i--) days.push(addDays(today(), -i));
+  let got = 0, need = 0;
+  for (const h of goalHabits(g)) { const r = habitPctIn(h, days); if (r) { got += r.got; need += r.need; } }
+  return need ? Math.round(Math.min(1, got / need) * 100) : null;
+}
+function mainGoal() {
+  const y = thisYear();
+  return S.goals.find(g => g.main && g.year === y && !g.doneAt) || S.goals.find(g => g.main && g.year === y + 1 && !g.doneAt);
+}
+function goalTag(h) {
+  const g = h.goalId && S.goals.find(x => x.id === h.goalId);
+  return g ? `<div class="goal-tag">${g.main ? '★' : '☆'} ${esc(g.title)}</div>` : '';
+}
+function yearInfo(y) {
+  const t = today();
+  if (y > thisYear()) return `Empieza en ${diffDays(t, `${y}-01-01`)} días`;
+  if (y < thisYear()) return 'Año cerrado';
+  const end = `${y}-12-31`, left = diffDays(t, end) + 1, total = diffDays(`${y}-01-01`, end) + 1;
+  return `Quedan ${left} días · ${Math.round((total - left) / total * 100)}% del año`;
+}
+function mainGoalBanner() {
+  const g = mainGoal();
+  if (!g) return S.goals.length ? '' : `<button class="goal-banner empty" data-tab="goals"><span>★</span><span class="grow">Define tu propósito del año</span><span>›</span></button>`;
+  const p = goalProgress(g);
+  return `<button class="goal-banner" data-tab="goals"><span>★</span><span class="grow"><small>Propósito ${g.year}</small><b>${esc(g.title)}</b>
+    <span class="mini-bar"><i style="width:${p.pct}%"></i></span></span><span class="gb-pct">${p.pct}%</span></button>`;
+}
+function renderGoals() {
+  const years = [...new Set([thisYear(), defaultGoalYear(), ...S.goals.map(g => g.year)])].sort();
+  const y = ui.gyear || (S.goals.some(g => g.year === defaultGoalYear()) || !S.goals.length ? defaultGoalYear() : Math.max(...S.goals.map(g => g.year)));
+  const list = S.goals.filter(g => g.year === y).sort((a, b) => (b.main - a.main) || (!!a.doneAt - !!b.doneAt) || a.createdAt.localeCompare(b.createdAt));
+  let html = `<div class="row between" style="align-items:flex-end"><div class="dayhead" style="font-size:34px;margin:0">PROPÓSITOS<br><span class="goal-year">${y}</span></div>
+    <div class="chips" style="justify-content:flex-end">${years.map(x => `<button class="chip ${x === y ? 'on' : ''}" data-act="goal-year" data-y="${x}">${x}</button>`).join('')}</div></div>
+    <p class="muted small" style="margin:-6px 0 14px">${yearInfo(y)}</p>`;
+  if (!list.length) {
+    html += `<div class="panel gold"><p class="sys-title">Tu año en un propósito</p>
+      <p style="margin-top:0">Elige <b>un propósito principal</b> para ${y}. Divídelo en <b>subpropósitos</b> (hitos que tachas una vez) y en <b>microtareas</b> diarias o semanales que aparecen en tus misiones.</p>
+      <p class="muted small">Ejemplo: «Correr una media maratón» → hitos: correr 5 km, 10 km, 15 km · microtareas: correr 3×/semana, estirar a diario.</p>
+      <button class="btn block" data-act="goal-new">★ Crear propósito</button></div>`;
+    return html;
+  }
+  for (const g of list) html += goalCard(g, g.main || ui.gopen === g.id || list.length === 1);
+  html += `<button class="btn ghost block" data-act="goal-new">＋ Otro propósito</button>`;
+  return html;
+}
+function goalCard(g, open) {
+  const p = goalProgress(g), hs = goalHabits(g), cons = goalConsistency(g);
+  const t = today(), L = S.log[t] || { done: {} };
+  const a = ATTRS[g.attr];
+  const head = `<div class="row between" data-act="goal-open" data-id="${g.id}" style="cursor:pointer">
+      <div class="grow"><div class="goal-kicker">${g.main ? '★ Propósito principal' : '☆ Propósito'} · ${a.icon} ${a.name}</div>
+      <div class="goal-title ${g.doneAt ? 'strike' : ''}">${esc(g.title)}</div></div><div class="goal-pct">${p.pct}%</div></div>
+    <div class="bar"><i style="width:${p.pct}%"></i></div>`;
+  if (!open) return `<div class="panel goal-card a-${g.attr}">${head}<div class="muted small" style="margin-top:6px">${p.d}/${p.n} subpropósitos · ${hs.length} microtareas</div></div>`;
+  const steps = g.steps.map(s => `<div class="step ${s.doneAt ? 'done' : ''}"><button class="check" data-act="step-toggle" data-id="${g.id}" data-s="${s.id}">✓</button>
+      <span class="grow">${esc(s.title)}${s.doneAt ? `<small class="muted"> · ${fmtDate(s.doneAt)}</small>` : ''}</span><button class="skip-link" style="position:static" data-act="step-del" data-id="${g.id}" data-s="${s.id}">✕</button></div>`).join('');
+  const micro = hs.map(h => {
+    const done = !!L.done[h.id], act = activeHabits(t).some(x => x.id === h.id);
+    const wk = h.perWeek ? ` · ${weekCount(h, t)}/${h.perWeek} esta semana` : '';
+    return `<div class="step ${done ? 'done' : ''}">${act ? `<button class="check" data-act="habit" data-id="${h.id}">✓</button>` : '<span class="check off">·</span>'}
+      <span class="grow">${esc(h.name)}<small class="muted"> · ${freqLabel(h)}${wk}</small></span><button class="skip-link" style="position:static" data-act="edit-habit" data-id="${h.id}">editar</button></div>`;
+  }).join('');
+  const linkable = S.habits.filter(h => !h.archivedAt && !h.goalId);
+  return `<div class="panel goal-card ${g.main ? 'gold' : ''} a-${g.attr}">${head}
+    ${g.why ? `<p class="goal-why">«${esc(g.why)}»</p>` : ''}
+    <div class="stats3" style="margin:10px 0"><div class="stat"><b>${p.d}/${p.n}</b><span>Subpropósitos</span></div><div class="stat"><b>${hs.length}</b><span>Microtareas</span></div><div class="stat"><b>${cons === null ? '—' : cons + '%'}</b><span>Constancia 30d</span></div></div>
+    <label class="f">Subpropósitos · hitos (+${STEP_XP} XP)</label>
+    ${steps || '<p class="muted small">Divide el propósito en 3–6 hitos concretos.</p>'}
+    <div class="row" style="margin-top:6px"><input class="input grow" id="step-${g.id}" placeholder="Ej: Correr 10 km sin parar"><button class="btn" data-act="step-add" data-id="${g.id}">＋</button></div>
+    <label class="f">Microtareas · diarias o semanales</label>
+    ${micro || '<p class="muted small">Pequeñas acciones que aparecen en tus misiones y empujan el propósito cada día o cada semana.</p>'}
+    <div class="row" style="margin-top:6px"><button class="btn grow" data-act="new-habit" data-goal="${g.id}">＋ Microtarea</button>
+      ${linkable.length ? `<select class="input grow" id="link-${g.id}"><option value="">Enlazar misión…</option>${linkable.map(h => `<option value="${h.id}">${esc(h.name)}</option>`).join('')}</select><button class="btn ghost" data-act="goal-link" data-id="${g.id}">↳</button>` : ''}</div>
+    <div class="row" style="margin-top:14px;flex-wrap:wrap">
+      ${g.main ? '' : `<button class="btn sm ghost" data-act="goal-main" data-id="${g.id}">★ Hacer principal</button>`}
+      <button class="btn sm ghost" data-act="goal-edit" data-id="${g.id}">Editar</button><span class="grow"></span>
+      <button class="btn sm ${g.doneAt ? 'ghost' : ''}" data-act="goal-done" data-id="${g.id}">${g.doneAt ? 'Reabrir' : `✓ Cumplido +${GOAL_XP}`}</button></div></div>`;
+}
+function goalModal(id) {
+  const g = id ? S.goals.find(x => x.id === id) : { title: '', why: '', attr: 'disciplina', year: ui.gyear || defaultGoalYear(), main: !S.goals.some(x => x.main && x.year === (ui.gyear || defaultGoalYear())) };
+  const ys = [thisYear(), thisYear() + 1];
+  if (!ys.includes(g.year)) ys.unshift(g.year);
+  openModal(`<div class="panel gold"><p class="sys-title">${id ? 'Editar' : 'Nuevo'} propósito</p>
+    <label class="f">Propósito</label><input class="input" id="g-title" value="${esc(g.title)}" placeholder="Ej: Correr una media maratón">
+    <label class="f">Por qué (tu motivo)</label><textarea class="input" id="g-why" placeholder="Ej: Quiero demostrarme que soy constante">${esc(g.why || '')}</textarea>
+    <label class="f">Atributo</label><div class="chips" id="g-attr">${Object.entries(ATTRS).map(([k, a]) => `<button class="chip ${g.attr === k ? 'on' : ''}" data-v="${k}">${a.icon} ${a.name}</button>`).join('')}</div>
+    <label class="f">Año</label><div class="chips" id="g-year">${ys.map(y => `<button class="chip ${g.year === y ? 'on' : ''}" data-v="${y}">${y}</button>`).join('')}</div>
+    <label style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><span>★ Propósito principal del año</span><input type="checkbox" id="g-main" ${g.main ? 'checked' : ''}></label>
+    <div class="row" style="margin-top:16px">${id ? `<button class="btn red sm" data-act="goal-del" data-id="${id}">Eliminar</button>` : ''}<span class="grow"></span>
+    <button class="btn ghost" data-act="close-modal">Cancelar</button><button class="btn" data-act="goal-save" data-id="${id || ''}">Guardar</button></div></div>`);
+  ['#g-attr', '#g-year'].forEach(sel => document.querySelectorAll(`${sel} .chip`).forEach(c => c.onclick = () => { document.querySelectorAll(`${sel} .chip`).forEach(x => x.classList.remove('on')); c.classList.add('on'); }));
+}
+function saveGoal(id) {
+  const title = document.getElementById('g-title').value.trim();
+  if (!title) { toast('Escribe tu propósito', true); return; }
+  const data = { title, why: document.getElementById('g-why').value.trim(),
+    attr: document.querySelector('#g-attr .chip.on')?.dataset.v || 'disciplina',
+    year: +(document.querySelector('#g-year .chip.on')?.dataset.v || defaultGoalYear()),
+    main: document.getElementById('g-main').checked };
+  let g;
+  if (id) { g = S.goals.find(x => x.id === id); Object.assign(g, data); }
+  else { g = { id: uid(), ...data, steps: [], createdAt: today(), doneAt: null }; S.goals.push(g); addEvent(`Nuevo propósito ${g.year}: ${title}`, 'up'); }
+  if (g.main) S.goals.forEach(x => { if (x !== g && x.year === g.year) x.main = false; });
+  ui.gyear = g.year; ui.gopen = g.id;
+  save(); closeModal(); render();
+}
+function deleteGoal(id) {
+  S.goals = S.goals.filter(g => g.id !== id);
+  S.habits.forEach(h => { if (h.goalId === id) h.goalId = null; });
+  save(); render();
+}
+function setMainGoal(id) {
+  const g = S.goals.find(x => x.id === id); if (!g) return;
+  S.goals.forEach(x => { if (x.year === g.year) x.main = x === g; });
+  save(); render();
+}
+function addStep(id) {
+  const g = S.goals.find(x => x.id === id), inp = document.getElementById(`step-${id}`);
+  const title = inp?.value.trim();
+  if (!g || !title) { toast('Escribe el subpropósito', true); return; }
+  g.steps.push({ id: uid(), title, doneAt: null });
+  ui.gopen = id; save(); render();
+}
+function toggleStep(id, sid) {
+  const g = S.goals.find(x => x.id === id), st = g?.steps.find(x => x.id === sid);
+  if (!st) return;
+  if (st.doneAt) { st.doneAt = null; S.xp -= STEP_XP; S.stats.goalSteps = Math.max(0, S.stats.goalSteps - 1); }
+  else {
+    st.doneAt = today(); S.stats.goalSteps++;
+    gainXP(STEP_XP, g.attr, 1);
+    addEvent(`Subpropósito: ${st.title} (+${STEP_XP} XP)`, 'up');
+    if (g.steps.every(x => x.doneAt) && !g.doneAt) toast('Todos los hitos hechos. ¿Marcas el propósito como cumplido?');
+  }
+  ui.gopen = id; save(); render();
+}
+function delStep(id, sid) {
+  const g = S.goals.find(x => x.id === id); if (!g) return;
+  g.steps = g.steps.filter(x => x.id !== sid); ui.gopen = id; save(); render();
+}
+function toggleGoalDone(id) {
+  const g = S.goals.find(x => x.id === id); if (!g) return;
+  if (g.doneAt) { g.doneAt = null; S.xp -= GOAL_XP; S.stats.goalsDone = Math.max(0, S.stats.goalsDone - 1); save(); render(); return; }
+  g.doneAt = today(); S.stats.goalsDone++;
+  gainXP(GOAL_XP, g.attr, 3, true);
+  addEvent(`★ Propósito cumplido: ${g.title} (+${GOAL_XP} XP)`, 'up');
+  systemModal('PROPÓSITO CUMPLIDO', `<div class="big">${esc(g.title)}</div><p class="xp-chip">+${GOAL_XP} XP · ${ATTRS[g.attr].name} +3</p>`);
+  save(); render();
+}
+function linkHabit(id) {
+  const hid = document.getElementById(`link-${id}`)?.value;
+  const h = hid && S.habits.find(x => x.id === hid);
+  if (!h) { toast('Elige una misión', true); return; }
+  h.goalId = id; ui.gopen = id; save(); render();
 }
 
 /* ======================= Logros y emblemas ======================= */
@@ -847,6 +1018,8 @@ const ACHIEVEMENTS = [
   { id: 'breath5', icon: '◯', name: 'Pulmones de acero', desc: 'Haz 5 sesiones de respiración.', xp: 50, goal: 5, m: s => s.stats.breathSessions },
   { id: 'medit60', icon: '☯', name: 'Mente en calma', desc: 'Acumula 60 minutos de meditación.', xp: 80, goal: 60, m: s => s.stats.meditMinutes },
   { id: 'workout10', icon: '🏋', name: 'Hierro', desc: 'Registra 10 entrenos.', xp: 120, goal: 10, m: s => s.stats.workouts },
+  { id: 'goalstep1', icon: '★', name: 'Primer paso', desc: 'Completa un subpropósito de un propósito del año.', xp: 25, goal: 1, m: s => s.stats.goalSteps },
+  { id: 'goal1', icon: '★', name: 'Propósito cumplido', desc: 'Cumple un propósito del año.', xp: 200, goal: 1, m: s => s.stats.goalsDone },
   { id: 'book1', icon: '▤', name: 'Primer libro', desc: 'Termina un libro.', xp: 100, goal: 1, m: s => s.stats.booksDone },
   { id: 'journal10', icon: '✎', name: 'Diario de a bordo', desc: 'Escribe 10 entradas en el diario.', xp: 60, goal: 10, m: s => s.stats.journalEntries },
   { id: 'lvl5', icon: 'D', name: 'Rango D', desc: 'Llega al nivel 5.', xp: 50, goal: 5, m: s => levelInfo(s.xp).lvl },
@@ -1508,7 +1681,7 @@ function missionCard(h, L, tab) {
       <div class="grow">
         ${st.n ? `<span class="streak">🔥 ${st.n}${st.unit}</span>` : ''}
         <div class="m-name">${esc(h.name)}</div>
-        <div class="m-meta">${ATTRS[h.attr].icon} ${ATTRS[h.attr].name} · ${d.name} · ${freqLabel(h)}${h.perWeek ? ` · ${wk}/${h.perWeek} esta semana` : ''}${h.target ? ` · ${prog}/${h.target} ${esc(h.unit)}` : ''}</div>
+        ${goalTag(h)}<div class="m-meta">${ATTRS[h.attr].icon} ${ATTRS[h.attr].name} · ${d.name} · ${freqLabel(h)}${h.perWeek ? ` · ${wk}/${h.perWeek} esta semana` : ''}${h.target ? ` · ${prog}/${h.target} ${esc(h.unit)}` : ''}</div>
       </div>
       <div class="xp-chip">+${d.xp}</div>
     </div>
@@ -1722,7 +1895,19 @@ document.addEventListener('click', e => {
     case 'open-boss': openBoss(id); break;
     case 'hit-boss': { const txt = document.getElementById('boss-ev').value; if (!txt.trim()) { toast('Describe tu acción', true); break; } hitBoss(id, txt); if (S.bosses.find(b => b.id === id && !b.defeatedAt)) openBoss(id); break; }
     case 'delete-boss': closeModal(); confirmModal('Eliminar jefe', 'Se borrará el jefe y su historial.', () => { S.bosses = S.bosses.filter(b => b.id !== id); save(); render(); }, 'Eliminar'); break;
-    case 'new-habit': habitModal(null); break;
+    case 'new-habit': habitModal(null, el.dataset.goal || ''); break;
+    case 'goal-new': goalModal(null); break;
+    case 'goal-edit': goalModal(id); break;
+    case 'goal-save': saveGoal(id || null); break;
+    case 'goal-del': confirmModal('Eliminar propósito', 'Se borra el propósito y sus subpropósitos. Las misiones enlazadas se quedan, pero sin enlace.', () => deleteGoal(id), 'Eliminar'); break;
+    case 'goal-year': ui.gyear = +el.dataset.y; render(); break;
+    case 'goal-open': ui.gopen = ui.gopen === id ? null : id; render(); break;
+    case 'goal-main': setMainGoal(id); break;
+    case 'goal-done': toggleGoalDone(id); break;
+    case 'step-add': addStep(id); break;
+    case 'step-toggle': toggleStep(id, el.dataset.s); break;
+    case 'step-del': delStep(id, el.dataset.s); break;
+    case 'goal-link': linkHabit(id); break;
     case 'edit-habit': habitModal(id); break;
     case 'save-habit': saveHabit(id || null); break;
     case 'delete-habit': deleteHabit(id); break;

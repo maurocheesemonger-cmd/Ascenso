@@ -392,3 +392,31 @@ select.input { -webkit-appearance: none; appearance: none; background-image: lin
 .pomo-dots i.cur { background: var(--amber); animation: livepulse 1.4s infinite; }
 .pomo-dots b { width: 2px; height: 14px; background: var(--line); margin: 0 2px; }
 input[type=checkbox] { accent-color: var(--amber); width: 22px; height: 22px; }
+
+/* ---------- Propósitos del año ---------- */
+.goal-year { color: var(--amber); }
+.goal-banner { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; margin-bottom: 16px; padding: 10px 12px;
+  background: linear-gradient(90deg, #2b2416, var(--card)); color: var(--text); border: 2px solid var(--ink); border-left: 6px solid var(--amber);
+  border-radius: 3px; box-shadow: 4px 4px 0 var(--ink); font: inherit; cursor: pointer; }
+.goal-banner > span:first-child { font-size: 22px; color: var(--amber); }
+.goal-banner small { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+.goal-banner b { display: block; font-size: 15px; margin: 1px 0 5px; }
+.goal-banner .gb-pct { font-family: var(--mono); font-weight: 700; color: var(--amber); }
+.goal-banner.empty { background: var(--card); border-left-color: var(--line); color: var(--muted); font-family: var(--mono); font-size: 13px; }
+.goal-card { border-left: 6px solid var(--line); }
+.goal-card.a-cuerpo { border-left-color: var(--moss); } .goal-card.a-mente { border-left-color: var(--teal); }
+.goal-card.a-disciplina { border-left-color: var(--amber); } .goal-card.a-espiritu { border-left-color: var(--violet); } .goal-card.a-oficio { border-left-color: var(--rose); }
+.goal-kicker { font-family: var(--mono); font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+.goal-title { font-family: 'Archivo Black', sans-serif; font-size: 21px; line-height: 1.15; margin: 3px 0 6px; }
+.goal-title.strike { text-decoration: line-through; opacity: .6; }
+.goal-pct { font-family: var(--mono); font-weight: 700; font-size: 20px; color: var(--amber); padding-left: 10px; }
+.goal-why { font-style: italic; color: var(--muted); margin: 10px 0 0; }
+.goal-tag { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; color: var(--amber); margin: 1px 0 2px; text-transform: uppercase; }
+.step { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px dashed var(--line); }
+.step .check { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border: 2px solid var(--line); border-radius: 3px;
+  background: transparent; color: transparent; font-weight: 700; cursor: pointer; padding: 0; }
+.step .check.off { color: var(--muted); cursor: default; }
+.step.done .check { background: var(--amber); border-color: var(--ink); color: var(--ink); }
+.step.done .grow { color: var(--muted); text-decoration: line-through; }
+.tabbar button { letter-spacing: .5px; }
+.goal-banner .grow { display: block; min-width: 0; } .goal-banner .mini-bar { display: block; width: 100%; }
