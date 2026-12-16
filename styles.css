@@ -452,3 +452,6 @@ input[type=checkbox] { accent-color: var(--amber); width: 22px; height: 22px; }
 @media (prefers-reduced-motion: reduce) { .avatar-svg * { animation: none !important; } }
 .avatar-svg .av-bolt { animation: avbolt 2.2s steps(1) infinite; }
 @keyframes avbolt { 0%, 60%, 100% { opacity: 1; } 30%, 80% { opacity: .2; } }
+.wp-prev { display: grid; place-items: center; min-height: 200px; background: #0c0a08; border: 2px solid var(--ink); }
+.wp-prev img { display: block; width: 62%; margin: 10px auto; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
+.chip[disabled] { opacity: .4; }

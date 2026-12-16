@@ -219,6 +219,7 @@ function migrate(st, backfill) {
 function save() {
   if (S.startDate) checkAchievements();
   localStorage.setItem(STORE_KEY, JSON.stringify(S));
+  updateBadge();
 }
 
 /* ======================= Niveles y rangos ======================= */
@@ -328,6 +329,7 @@ function evolutionModal() {
     <div class="evo-hero">${avatarSVG(cur, acc)}<div><div class="class-name" style="margin:0">${FORMS[cur].name}</div><p class="muted small" style="margin:4px 0">${esc(FORMS[cur].desc)}</p>
     <p class="small" style="margin:0">${next ? `Próxima forma en el <b>nivel ${next}</b> (te faltan ${next - lvl}).` : 'Forma final alcanzada.'}</p>
     <p class="muted small" style="margin:6px 0 0">El color de tu energía viene de tu clase: <b>${esc(hunterClass().name)}</b>.</p></div></div>
+    <button class="btn ghost block sm" style="margin-bottom:12px" data-act="wallpaper">🖼 Crear fondo de pantalla</button>
     <div class="evo-grid">${FORMS.map((f, i) => `<div class="evo ${i > cur ? 'locked' : ''} ${i === cur ? 'cur' : ''}">${avatarSVG(i, acc)}<b>${i > cur ? '???' : f.name}</b><span>Nv ${formMinLvl(i)}</span></div>`).join('')}</div></div>`);
 }
 
@@ -832,6 +834,7 @@ function renderSystem() {
     <div class="panel danger"><p class="sys-title">Modo Duro</p>
       <div class="row between"><span class="grow muted">Si no completas tus misiones pierdes el XP que valían y recibes una misión de castigo.</span>
       <label class="switch"><input type="checkbox" id="hardmode" ${S.settings.hardMode ? 'checked' : ''}><span></span></label></div></div>
+    ${outsidePanel()}
     <div class="panel"><p class="sys-title">Copia de seguridad</p>
       <p class="muted" style="margin-top:0">Tus datos solo están en este iPhone. Exporta una copia de vez en cuando.</p>
       <div class="row"><button class="btn grow" data-act="export">Exportar</button><button class="btn ghost grow" data-act="import">Importar</button></div>
@@ -902,6 +905,130 @@ function deleteHabit(id) {
   const L = S.log[today()];
   if (L?.done[id]) { delete L.done[id]; S.stats.habitsDone = Math.max(0, S.stats.habitsDone - 1); gainXP(-DIFFS[h.diff].xp, h.attr, -DIFFS[h.diff].pts, true); }
   save(); closeModal(); render();
+}
+
+
+/* ======================= Fuera de la app: globo del icono y fondo ======================= */
+const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+function badgeValue() {
+  const m = S.settings?.badge;
+  if (!m || !S.startDate) return 0;
+  if (m === 'level') return levelInfo(S.xp).lvl;
+  const t = today(), L = S.log[t] || { done: {} };
+  return requiredHabits(t).filter(h => !L.done[h.id] && !L.skipped?.[h.id]).length;
+}
+function updateBadge() {
+  if (!('setAppBadge' in navigator)) return;
+  const v = badgeValue();
+  (v ? navigator.setAppBadge(v) : navigator.clearAppBadge()).catch(() => {});
+}
+async function setBadgeMode(m) {
+  if (m && 'Notification' in window && Notification.permission === 'default') {
+    try { await Notification.requestPermission(); } catch (e) { /* sin permiso */ }
+  }
+  S.settings.badge = m || null;
+  save(); render();
+  if (m && 'Notification' in window && Notification.permission === 'denied') toast('iOS bloqueó el permiso: actívalo en Ajustes › Notificaciones › Ascenso', true);
+  else if (m) toast(m === 'level' ? 'El icono mostrará tu nivel' : 'El icono mostrará las misiones pendientes');
+}
+function outsidePanel() {
+  const m = S.settings.badge || '';
+  const supported = 'setAppBadge' in navigator;
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  let note;
+  if (!supported) note = isStandalone() ? 'Este iPhone no permite globos en apps web (necesita iOS 16.4 o superior).' : 'Instala Ascenso en la pantalla de inicio (Compartir › Añadir a pantalla de inicio) y actívalo desde ahí.';
+  else if (m && perm === 'denied') note = 'Permiso bloqueado: actívalo en Ajustes del iPhone › Notificaciones › Ascenso › Globos.';
+  else note = 'iOS pide permiso de notificaciones para poder mostrar el número. No te mandaremos avisos. Se actualiza cada vez que abres la app.';
+  return `<div class="panel"><p class="sys-title">Fuera de la app</p>
+    <label class="f" style="margin-top:0">Número en el icono</label>
+    <div class="chips">${[['', 'Nada'], ['level', 'Mi nivel'], ['pending', 'Misiones pendientes']].map(([k, t]) => `<button class="chip ${m === k ? 'on' : ''}" data-act="badge-mode" data-m="${k}" ${!supported && k ? 'disabled' : ''}>${t}</button>`).join('')}</div>
+    <p class="muted small">${note}</p>
+    <label class="f">Fondo de pantalla</label>
+    <p class="muted small" style="margin-top:0">Crea una imagen con tu nivel, rango, clase y retrato para ponerla de fondo en el iPhone.</p>
+    <button class="btn block" data-act="wallpaper">🖼 Crear fondo de pantalla</button></div>`;
+}
+async function toDataURL(url) {
+  const b = await (await fetch(url)).blob();
+  return new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); });
+}
+function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+let wallpaperBlob = null;
+async function buildWallpaper() {
+  await Promise.all(["400 40px 'Space Mono'", "700 40px 'Space Mono'", "40px 'Archivo Black'"].map(f => document.fonts.load(f).catch(() => {})));
+  const W = 1320, H = 2868, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  const li = levelInfo(S.xp), rk = rankFor(li.lvl), fi = formIndex(li.lvl), cl = hunterClass();
+  const acc = CLASS_HEX[cl.key] || '#e5a54b', orange = '#d8693a', amber = '#e5a54b', ink = '#070605', text = '#ece2cc', muted = '#998c76';
+  // fondo
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1d1813'); g.addColorStop(.55, '#15120e'); g.addColorStop(1, '#0c0a08');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const rg = x.createRadialGradient(W / 2, 1450, 50, W / 2, 1450, 900); rg.addColorStop(0, acc + '33'); rg.addColorStop(1, acc + '00');
+  x.fillStyle = rg; x.fillRect(0, 0, W, H);
+  // retícula y ciudad
+  x.strokeStyle = 'rgba(255,255,255,.035)'; x.lineWidth = 2;
+  for (let i = 0; i < W; i += 66) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, H); x.stroke(); }
+  x.fillStyle = '#0a0807';
+  let bx = 0; const sky = [180, 260, 140, 320, 220, 380, 160, 290, 200, 340, 150, 270];
+  for (let i = 0; bx < W; i++) { const w = 90 + (i * 53 % 80), h = sky[i % sky.length]; x.fillRect(bx, H - 300 - h * .45, w, h * .45 + 300); bx += w; }
+  x.fillStyle = acc + '88';
+  for (let i = 0; i < 26; i++) x.fillRect((i * 137) % W, H - 290 - (i * 71 % 130), 8, 8);
+  // retrato con sus efectos
+  const ax = 210, ay = 760, aw = 900, ah = Math.round(aw * 142 / 120);
+  x.fillStyle = ink; x.fillRect(ax + 24, ay + 24, aw, ah);
+  try {
+    const data = await toDataURL(protaImg(fi));
+    let svg = avatarSVG(fi, acc).replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${aw}" height="${ah}" `).replace(/href="img\/[^"]+"/, `href="${data}"`);
+    const img = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+    x.drawImage(img, ax, ay, aw, ah);
+  } catch (e) { x.fillStyle = '#2b241c'; x.fillRect(ax, ay, aw, ah); }
+  x.strokeStyle = ink; x.lineWidth = 10; x.strokeRect(ax, ay, aw, ah);
+  // insignia de rango
+  x.save(); x.translate(ax + aw - 40, ay + 30); x.rotate(-4 * Math.PI / 180);
+  const rcol = { S: '#e2bb55', A: '#c56f7c', B: '#8c7db3', C: '#6e9e98', D: '#87a06a', E: '#b7aa92' }[rk.r];
+  x.fillStyle = ink; x.fillRect(-60, -60, 150, 150); x.fillStyle = rcol; x.fillRect(-70, -70, 140, 140); x.strokeStyle = ink; x.lineWidth = 8; x.strokeRect(-70, -70, 140, 140);
+  x.fillStyle = ink; x.font = "96px 'Archivo Black'"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(rk.r, 0, 6); x.restore();
+  // textos
+  x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  const y0 = ay + ah + 150;
+  x.font = "700 34px 'Space Mono'"; x.fillStyle = acc; x.fillText(`// ${FORMS[fi].name.toUpperCase()} · ${cl.name.toUpperCase()}`, ax, y0 - 40);
+  x.font = "150px 'Archivo Black'"; x.fillStyle = orange; x.fillText(String(li.lvl), ax + 150 + 10, y0 + 150 + 10);
+  x.fillStyle = text; x.fillText(String(li.lvl), ax + 150, y0 + 150);
+  x.font = "700 56px 'Space Mono'"; x.fillStyle = amber; x.fillText('LV', ax, y0 + 70);
+  x.font = "84px 'Archivo Black'"; x.fillStyle = text; x.textAlign = 'right';
+  x.fillText((S.profile.name || 'Cazador').slice(0, 14), ax + aw, y0 + 70);
+  x.font = "400 38px 'Space Mono'"; x.fillStyle = muted; x.fillText(rk.title, ax + aw, y0 + 140);
+  x.textAlign = 'left';
+  // barra XP segmentada
+  const segs = 12, sw = (aw - (segs - 1) * 12) / segs, filled = Math.floor(li.cur / li.need * segs), by = y0 + 220;
+  for (let i = 0; i < segs; i++) { x.save(); x.translate(ax + i * (sw + 12), by); x.transform(1, 0, -0.2, 1, 0, 0); x.fillStyle = i < filled ? orange : '#3a3128'; x.fillRect(0, 0, sw, 34); x.restore(); }
+  x.font = "400 34px 'Space Mono'"; x.fillStyle = muted;
+  const pd = programDay();
+  x.fillText(`${li.cur}/${li.need} XP`, ax, by + 90);
+  x.textAlign = 'right'; x.fillText(pd <= PROGRAM_DAYS ? `DÍA ${pd}/${PROGRAM_DAYS}` : 'DESPERTADO', ax + aw, by + 90); x.textAlign = 'left';
+  const mg = mainGoal();
+  if (mg) { x.font = "700 32px 'Space Mono'"; x.fillStyle = amber; x.fillText(`★ ${mg.title}`.slice(0, 40), ax, by + 160); }
+  // marca y scanlines
+  x.font = "700 30px 'Space Mono'"; x.fillStyle = '#5d5248'; x.textAlign = 'center'; x.fillText('ASCENSO · SISTEMA DE DESPERTAR', W / 2, H - 120);
+  x.fillStyle = 'rgba(0,0,0,.16)'; for (let i = 0; i < H; i += 6) x.fillRect(0, i, W, 2);
+  return new Promise(r => c.toBlob(r, 'image/png'));
+}
+async function wallpaperModal() {
+  openModal(`<div class="panel"><div class="row between"><p class="sys-title">Fondo de pantalla</p><button class="btn sm ghost" data-act="close-modal">✕</button></div>
+    <div id="wp-prev" class="wp-prev"><p class="muted">Generando…</p></div>
+    <button class="btn block" style="margin-top:12px" data-act="wp-share">⇪ Guardar / compartir</button>
+    <p class="muted small" style="margin-bottom:0">Pulsa Guardar y elige «Guardar imagen». Luego en Fotos: Compartir › Usar como fondo. Repítelo cuando subas de nivel.</p></div>`);
+  wallpaperBlob = await buildWallpaper();
+  const el = document.getElementById('wp-prev');
+  if (el && wallpaperBlob) el.innerHTML = `<img src="${URL.createObjectURL(wallpaperBlob)}" alt="Fondo de pantalla">`;
+}
+async function shareWallpaper() {
+  if (!wallpaperBlob) wallpaperBlob = await buildWallpaper();
+  const file = new File([wallpaperBlob], `ascenso-nivel-${levelInfo(S.xp).lvl}.png`, { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Ascenso' }); } catch (e) { /* cancelado */ }
+  } else {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+  }
 }
 
 /* ======================= Propósitos del año ======================= */
@@ -1992,6 +2119,9 @@ document.addEventListener('click', e => {
       S.profile.goal = document.getElementById('p-goal').value.trim();
       save(); toast('Perfil guardado'); render(); break;
     case 'export': exportData(); break;
+    case 'badge-mode': setBadgeMode(el.dataset.m); break;
+    case 'wallpaper': wallpaperModal(); break;
+    case 'wp-share': shareWallpaper(); break;
     case 'import': document.getElementById('import-file').click(); break;
     case 'reset': confirmModal('Borrar todo', 'Se eliminarán todos tus datos, hábitos, jefes y progreso. No se puede deshacer.', () => { localStorage.removeItem(STORE_KEY); S = defaultState(); ui.ob = null; render(); }, 'Borrar'); break;
     case 'ob-next': {
@@ -2037,6 +2167,7 @@ processDays();
 tickFocus();
 tickTools();
 render();
+updateBadge();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
 
