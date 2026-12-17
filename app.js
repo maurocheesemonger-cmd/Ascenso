@@ -184,7 +184,7 @@ function defaultState() {
     lastProcessed: null,
     milestonesSeen: [],
     events: [],
-    stats: { habitsDone: 0, perfectDays: 0, reflections: 0, bossHits: 0, bossKills: 0, surprisesDone: 0, penaltiesDone: 0, focusSessions: 0, focusMinutes: 0, breathSessions: 0, meditSessions: 0, meditMinutes: 0, workouts: 0, booksDone: 0, journalEntries: 0, goalSteps: 0, goalsDone: 0 },
+    stats: { habitsDone: 0, perfectDays: 0, reflections: 0, bossHits: 0, bossKills: 0, surprisesDone: 0, penaltiesDone: 0, focusSessions: 0, focusMinutes: 0, breathSessions: 0, meditSessions: 0, meditMinutes: 0, workouts: 0, booksDone: 0, journalEntries: 0, goalSteps: 0, goalsDone: 0, releases: 0, principlesApplied: 0, mentorAnswers: 0 },
     achievements: {}, // id -> fecha
     focus: null,      // temporizador en curso { mode, minutes, startAt, endAt, attr, habitId }
   };
@@ -605,11 +605,17 @@ function hitBoss(id, text) {
   const b = S.bosses.find(x => x.id === id);
   if (!b || b.defeatedAt || !text.trim()) return;
   const dmg = 15 + Math.floor(Math.random() * 11);
-  b.hp = Math.max(0, b.hp - dmg);
-  b.evidence.unshift({ date: today(), text: text.trim(), dmg });
-  S.stats.bossHits++;
   gainXP(XP.bossHit, 'espiritu', 1, true);
   toast(`−${dmg} HP a ${b.name} · +${XP.bossHit} XP`);
+  damageBoss(b, dmg, text.trim());
+  save(); render();
+}
+/** Quita vida a un jefe, guarda el golpe en su historial y lo derrota si llega a 0. */
+function damageBoss(b, dmg, text) {
+  if (!b || b.defeatedAt) return;
+  b.hp = Math.max(0, b.hp - dmg);
+  b.evidence.unshift({ date: today(), text, dmg });
+  S.stats.bossHits++;
   if (b.hp === 0) {
     b.defeatedAt = today();
     S.stats.bossKills++;
@@ -618,7 +624,6 @@ function hitBoss(id, text) {
     gainXP(XP.bossKill, 'espiritu', 5, true);
     systemModal('JEFE DERROTADO', `<div class="big">${esc(b.name)}</div><p>La creencia <i>«${esc(b.belief)}»</i> ha caído.</p><p>Tu nueva verdad: <b>${esc(b.truth || '—')}</b></p><p class="xp-chip">+${XP.bossKill} XP · Espíritu +5</p>`, 'gold');
   }
-  save(); render();
 }
 
 /* ======================= UI helpers ======================= */
@@ -737,13 +742,14 @@ function renderBosses() {
   let html = `<div class="panel"><p class="sys-title">Mazmorra de creencias</p>
     <p class="muted" style="margin:0">Cada creencia limitante es un jefe. Registra acciones y pruebas que la contradicen para quitarle vida. Derrotarlo da +${XP.bossKill} XP.</p>
     <button class="btn block" style="margin-top:12px" data-act="new-boss">＋ Invocar jefe</button></div>`;
+  if (!S.mentor?.active) html += `<button class="goal-banner" data-act="tool-go" data-t="mentor"><span style="font-size:22px;color:var(--teal)">✧</span><span><b>Libro uno disponible</b><br><span class="muted small">Empieza «${esc(MENTOR_BOOKS[0].title)}» en Kit › Mentor y aparecerá su jefe.</span></span></button>`;
   if (!S.bosses.length) html += `<p class="muted" style="text-align:center">Aún no hay jefes. ¿Qué creencia te frena?</p>`;
   for (const b of [...alive, ...dead]) html += bossCard(b);
   return html;
 }
 function bossCard(b) {
   return `<div class="panel ${b.defeatedAt ? '' : 'danger'} boss ${b.defeatedAt ? 'defeated' : ''}" data-act="open-boss" data-id="${b.id}">
-    <div class="row between"><span class="b-name">${b.defeatedAt ? '☠ ' : ''}${esc(b.name)}</span><span class="muted small">${b.defeatedAt ? 'Derrotado' : `${b.hp}/${b.maxHp} HP`}</span></div>
+    ${b.bookId ? `<div class="b-tag">LIBRO ${MENTOR_BOOKS.find(x => x.id === b.bookId)?.n || ''} · ${esc(MENTOR_BOOKS.find(x => x.id === b.bookId)?.title || '')}</div>` : ''}<div class="row between"><span class="b-name">${b.defeatedAt ? '☠ ' : ''}${esc(b.name)}</span><span class="muted small">${b.defeatedAt ? 'Derrotado' : `${b.hp}/${b.maxHp} HP`}</span></div>
     <div class="b-belief">«${esc(b.belief)}»</div>
     <div class="bar hp"><i style="width:${b.hp / b.maxHp * 100}%"></i></div>
     <div class="muted small" style="margin-top:6px">${b.evidence.length} golpes registrados</div></div>`;
@@ -756,6 +762,7 @@ function openBoss(id) {
     <div class="row between"><p class="sys-title">${esc(b.name)}</p><button class="btn sm ghost" data-act="close-modal">✕</button></div>
     <p style="margin:0"><span class="muted small">CREENCIA</span><br><i>«${esc(b.belief)}»</i></p>
     <p><span class="muted small">NUEVA VERDAD</span><br><b>${esc(b.truth || '—')}</b></p>
+    ${b.bookId && !b.defeatedAt ? '<p class="muted small">Jefe del libro: pierde vida cuando sueltas emociones (Kit › Soltar), aplicas el principio del día o respondes la pregunta del Diario.</p>' : ''}
     <div class="bar hp"><i style="width:${b.hp / b.maxHp * 100}%"></i></div>
     <div class="muted small" style="margin:4px 0 10px">${b.hp}/${b.maxHp} HP</div>
     ${b.defeatedAt ? `<p class="gold">Derrotado el ${fmtDate(b.defeatedAt)}.</p>` : `
@@ -1223,6 +1230,9 @@ const ACHIEVEMENTS = [
   { id: 'goalstep1', icon: '★', name: 'Primer paso', desc: 'Completa un subpropósito de un propósito del año.', xp: 25, goal: 1, m: s => s.stats.goalSteps },
   { id: 'goal1', icon: '★', name: 'Propósito cumplido', desc: 'Cumple un propósito del año.', xp: 200, goal: 1, m: s => s.stats.goalsDone },
   { id: 'book1', icon: '▤', name: 'Primer libro', desc: 'Termina un libro.', xp: 100, goal: 1, m: s => s.stats.booksDone },
+  { id: 'release1', icon: '≈', name: 'Primera suelta', desc: 'Termina un ejercicio de Soltar.', xp: 20, goal: 1, m: s => s.stats.releases },
+  { id: 'release30', icon: '≈', name: 'Mochila ligera', desc: 'Suelta 30 emociones.', xp: 150, goal: 30, m: s => s.stats.releases },
+  { id: 'principle10', icon: '✧', name: 'Alumno aplicado', desc: 'Aplica 10 principios del mentor.', xp: 80, goal: 10, m: s => s.stats.principlesApplied },
   { id: 'journal10', icon: '✎', name: 'Diario de a bordo', desc: 'Escribe 10 entradas en el diario.', xp: 60, goal: 10, m: s => s.stats.journalEntries },
   { id: 'lvl5', icon: 'D', name: 'Rango D', desc: 'Llega al nivel 5.', xp: 50, goal: 5, m: s => levelInfo(s.xp).lvl },
   { id: 'lvl10', icon: 'C', name: 'Rango C', desc: 'Llega al nivel 10.', xp: 100, goal: 10, m: s => levelInfo(s.xp).lvl },
@@ -1507,12 +1517,14 @@ const TOOLS = [
   { k: 'workout', name: 'Entreno', icon: '⚔', color: 'var(--moss)' },
   { k: 'read', name: 'Lectura', icon: '▤', color: 'var(--amber)' },
   { k: 'journal', name: 'Diario', icon: '✎', color: 'var(--rose)' },
+  { k: 'mentor', name: 'Mentor', icon: '✧', color: 'var(--teal)' },
+  { k: 'release', name: 'Soltar', icon: '≈', color: 'var(--teal)' },
 ];
 function renderTools() {
   const tool = ui.tool || 'focus';
   const live = { focus: S.focus && ['work', 'break', 'wait'].includes(S.focus.mode), medit: !!S.medit, workout: !!S.workout };
   const grid = `<div class="tools">${TOOLS.map(t => `<button class="tool ${tool === t.k ? 'on' : ''}" data-act="tool" data-t="${t.k}" style="--tc:${t.color}"><span class="ticon">${t.icon}</span><span>${t.name}</span>${live[t.k] ? '<i class="live"></i>' : ''}</button>`).join('')}</div>`;
-  const body = { focus: focusSection, medit: meditSection, breath: breathSection, workout: workoutSection, read: readSection, journal: journalSection }[tool]();
+  const body = { focus: focusSection, medit: meditSection, breath: breathSection, workout: workoutSection, read: readSection, journal: journalSection, mentor: mentorSection, release: releaseSection }[tool]();
   return `<div class="dayhead" style="font-size:34px">HERRAMIENTAS</div>${grid}${body}`;
 }
 function tickTools() { tickMedit(); tickRest(); }
@@ -1712,23 +1724,250 @@ function finishBook() {
 const MOODS = ['😞', '🙁', '😐', '🙂', '😄'];
 function journalSection() {
   const entries = (S.journal || []).slice(0, 40);
-  const list = entries.map(j => `<div class="jentry"><div class="row between"><span class="muted small">${fmtDate(j.date)} · ${new Date(j.ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} ${j.mood ? MOODS[j.mood - 1] : ''}</span><button class="skip-link" style="position:static" data-act="journal-del" data-id="${j.id}">borrar</button></div><div class="jtext">${esc(j.text)}</div></div>`).join('') || '<p class="muted small">Tu diario está vacío.</p>';
+  const list = entries.map(j => `<div class="jentry"><div class="row between"><span class="muted small">${fmtDate(j.date)} · ${new Date(j.ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} ${j.mood ? MOODS[j.mood - 1] : ''}</span><button class="skip-link" style="position:static" data-act="journal-del" data-id="${j.id}">borrar</button></div>${j.q ? `<div class="jq">${esc(j.q)}</div>` : ''}<div class="jtext">${esc(j.text)}</div></div>`).join('') || '<p class="muted small">Tu diario está vacío.</p>';
   const L = S.log[today()] || {};
-  return `<div class="panel purple" style="border-left:6px solid var(--rose)"><p class="sys-title">Diario</p>
+  const q = mentorPrompt();
+  const qPanel = q ? `<div class="panel mentor-q"><p class="sys-title">Pregunta del mentor · ${esc(mentorBook().title)}</p>
+      <div class="book-title" style="font-size:18px">${esc(q)}</div>
+      ${L.mentorAnswered ? '<p class="muted small" style="margin-bottom:0">✓ Respondida hoy.</p>' : `<p class="muted small">Respóndela en tu entrada: +${ANSWER_XP} XP extra${liveBookBoss() ? ` y −${ANSWER_DMG} HP a ${esc(liveBookBoss().name)}` : ''}.</p>
+      <button class="btn ${ui.jq ? '' : 'ghost'} block sm" data-act="journal-q">${ui.jq ? '✓ Respondiendo a esta pregunta' : 'Responder a esta pregunta'}</button>`}</div>` : '';
+  return `${qPanel}<div class="panel purple" style="border-left:6px solid var(--rose)"><p class="sys-title">Diario</p>
       <p class="muted" style="margin-top:0">Escribe lo que quieras: lo que pasó, lo que sientes, lo que aprendiste. Es privado y se queda en tu iPhone.</p>
       <div class="row" style="gap:6px;margin-bottom:8px">${MOODS.map((m, i) => `<button class="mood ${ui.mood === i + 1 ? 'on' : ''}" data-act="journal-mood" data-m="${i + 1}">${m}</button>`).join('')}</div>
-      <textarea class="input" id="j-text" style="min-height:120px" placeholder="Hoy..."></textarea>
+      <textarea class="input" id="j-text" style="min-height:120px" placeholder="${ui.jq && q && !L.mentorAnswered ? esc(q) : 'Hoy...'}"></textarea>
       <div class="row between" style="margin-top:8px"><span class="muted small">${L.journalXP ? 'XP de hoy ya ganado' : '+10 XP · Espíritu +1 (1ª entrada del día)'}</span><button class="btn" data-act="journal-save">Guardar</button></div></div>
     <div class="panel"><p class="sys-title">Entradas</p>${list}</div>`;
 }
 function saveJournal() {
   const text = document.getElementById('j-text').value.trim();
   if (!text) { toast('Escribe algo primero', true); return; }
-  (S.journal ||= []).unshift({ id: uid(), date: today(), ts: Date.now(), text, mood: ui.mood || null });
-  ui.mood = null;
-  S.stats.journalEntries++;
   const L = dayLog(today());
+  const q = ui.jq && !L.mentorAnswered ? mentorPrompt() : null;
+  (S.journal ||= []).unshift({ id: uid(), date: today(), ts: Date.now(), text, mood: ui.mood || null, ...(q ? { q } : {}) });
+  ui.mood = null; ui.jq = false;
+  S.stats.journalEntries++;
   if (!L.journalXP) { L.journalXP = true; gainXP(10, 'espiritu', 1); } else toast('Entrada guardada');
+  if (q) {
+    L.mentorAnswered = true;
+    S.stats.mentorAnswers++;
+    gainXP(ANSWER_XP, null, 0, true);
+    const b = liveBookBoss();
+    toast(`Pregunta respondida · +${ANSWER_XP} XP${b ? ` · −${ANSWER_DMG} HP` : ''}`);
+    if (b) damageBoss(b, ANSWER_DMG, `Diario: ${q}`);
+  }
+  save(); render();
+}
+
+/* ======================= Mentor: libros para aplicar ======================= */
+// Cada libro trae sus principios (resumidos con palabras propias), un jefe y preguntas para el diario.
+// Para añadir el libro dos, basta con sumar otro objeto a esta lista.
+const MENTOR_BOOKS = [
+  {
+    id: 'dejar-ir', n: 1, title: 'Dejar ir', author: 'David R. Hawkins',
+    idea: 'Lo que sientes no es el problema. Lo que pesa es sujetarlo: pelearte con ello o alimentarlo con pensamientos. Si dejas que una emoción esté, sin resistirte, se va sola.',
+    boss: { name: 'El Lastre', belief: 'Lo que siento me controla y tengo que aguantarlo', truth: 'Puedo sentirlo y dejarlo ir', hp: 300 },
+    principles: [
+      { t: 'Las emociones están de paso', d: 'Una emoción es como una ola: sube, llega arriba y baja. Lo que la hace durar es resistirse a ella y la historia que le contamos encima.', p: 'Cuando hoy aparezca una emoción fuerte, mira el reloj. Observa cuánto dura si no la alimentas.' },
+      { t: 'Ni tragártela, ni soltarla encima de otro, ni huir', d: 'Con lo que sentimos solemos hacer tres cosas: reprimirlo, descargarlo en alguien o taparlo con distracciones (móvil, comida, ruido). Hay una cuarta salida: sentirlo hasta que se suelte.', p: 'Pilla un momento en el que ibas a coger el móvil para no sentir algo. Quédate 60 segundos con esa sensación.' },
+      { t: 'Siente la sensación, no la historia', d: 'Los pensamientos son la leña del fuego. Deja a un lado el porqué y el quién tiene la culpa. Quédate con lo que notas en el cuerpo: presión, calor, un nudo.', p: 'Cuando te enfades o te agobies, pregúntate dónde lo notas en el cuerpo. Quédate ahí, sin explicaciones.' },
+      { t: 'Rendirse no es perder', d: 'Soltar no es resignarse ni dejar de actuar. Es dejar de pelearte con lo que ya está pasando dentro de ti. Desde ahí decides mejor.', p: 'Elige algo que hoy no puedes cambiar y di por dentro: «vale, esto está aquí».' },
+      { t: 'Debajo suele haber un querer', d: 'Muchas emociones esconden un deseo: querer controlar, querer que te aprueben o querer estar a salvo. Si sueltas ese querer, la emoción pierde fuerza.', p: 'Ante algo que te inquiete, pregúntate qué quieres ahí: ¿control, aprobación o seguridad? Prueba a soltar un poco ese querer.' },
+      { t: 'Poco y a menudo', d: 'No hace falta una gran sesión. Soltar muchas cosas pequeñas durante el día vacía la mochila más que esperar al gran momento.', p: 'Haz tres sueltas cortas hoy, aunque sean de cosas pequeñas: el tráfico, una cola, un mensaje.' },
+      { t: 'Si cuesta, te estás resistiendo', d: 'Soltar no se fuerza. Si notas esfuerzo, suelta también las ganas de hacerlo bien. Basta con permitir.', p: 'Si una suelta no sale, suelta la resistencia: «también puedo dejar ir esto».' },
+      { t: 'De «tengo que» a «elijo»', d: 'Cuanto menos peso cargas, menos te empujan el miedo y la culpa. Pasas de obligarte a elegir, y la disciplina se vuelve más ligera.', p: 'Cambia hoy un «tengo que» por un «elijo» en una de tus misiones y nota la diferencia.' },
+    ],
+    prompts: [
+      '¿Qué emoción te ha acompañado más hoy y qué hiciste con ella?',
+      '¿Qué has intentado controlar hoy? ¿Qué pasaría si lo soltaras?',
+      '¿En qué momento te has tragado algo que sentías?',
+      '¿Qué has tapado hoy con el móvil, la comida o el ruido?',
+      '¿Dónde notas hoy la tensión en el cuerpo?',
+      '¿Qué aprobación has buscado hoy, y de quién?',
+      '¿Qué miedo te ha frenado hoy? ¿Qué harías sin él?',
+      '¿Qué has soltado hoy, aunque sea un poco?',
+      '¿Qué «tengo que» de hoy podrías convertir en «elijo»?',
+      '¿Con quién te has enfadado y qué querías en realidad?',
+      '¿Qué te está costando aceptar ahora mismo?',
+      '¿Qué carga llevas desde hace tiempo que ya no necesitas?',
+      '¿Cuándo has estado más en calma hoy? ¿Qué lo hizo posible?',
+      '¿Qué idea del libro has puesto en práctica hoy y qué notaste?',
+    ],
+  },
+];
+const PRINCIPLE_XP = 15, PRINCIPLE_DMG = 8, RELEASE_XP = 15, RELEASE_XP_PER_DAY = 3, ANSWER_XP = 10, ANSWER_DMG = 5;
+
+const mentorBook = () => MENTOR_BOOKS.find(b => b.id === S.mentor?.active) || null;
+const mentorStart = bk => S.mentor?.started?.[bk.id];
+const bookBoss = bk => S.bosses.find(b => b.bookId === bk.id);
+const liveBookBoss = () => { const bk = mentorBook(); const b = bk && bookBoss(bk); return b && !b.defeatedAt ? b : null; };
+const mentorDay = bk => diffDays(mentorStart(bk), today()) + 1;
+const dailyIndex = n => ((diffDays('2026-01-01', today()) % n) + n) % n;
+const principleOfDay = bk => bk.principles[(mentorDay(bk) - 1) % bk.principles.length];
+const mentorPrompt = () => { const bk = mentorBook(); return bk ? bk.prompts[dailyIndex(bk.prompts.length)] : null; };
+
+function startMentorBook(id) {
+  const bk = MENTOR_BOOKS.find(b => b.id === id);
+  if (!bk) return;
+  S.mentor ||= { active: null, started: {} };
+  S.mentor.active = bk.id;
+  S.mentor.started[bk.id] ||= today();
+  if (!bookBoss(bk)) S.bosses.push({ id: uid(), bookId: bk.id, name: bk.boss.name, belief: bk.boss.belief, truth: bk.boss.truth, hp: bk.boss.hp, maxHp: bk.boss.hp, evidence: [], createdAt: today(), defeatedAt: null });
+  const books = (S.books ||= []);
+  let added = false;
+  if (!books.some(b => b.title.toLowerCase() === bk.title.toLowerCase()) && !books.some(b => !b.finishedAt)) {
+    books.push({ id: uid(), title: bk.title, author: bk.author, total: 0, page: 0, startedAt: today(), finishedAt: null });
+    added = true;
+  }
+  addEvent(`Libro ${bk.n} empezado: ${bk.title}`, 'up');
+  save(); render();
+  systemModal(`LIBRO ${bk.n} · JEFE ${bk.n}`, `<div class="big">${esc(bk.boss.name)}</div><p>Ha aparecido un jefe ligado a <b>${esc(bk.title)}</b>.</p><p class="muted small">Cada vez que sueltas una emoción, aplicas un principio o respondes la pregunta del día, pierde vida. Tiene ${bk.boss.hp} HP.</p>${added ? '<p class="muted small">También lo he puesto como libro actual en Lectura.</p>' : ''}`, 'danger');
+}
+function applyPrinciple() {
+  const bk = mentorBook();
+  const L = dayLog(today());
+  if (!bk || L.principleApplied) return;
+  L.principleApplied = true;
+  S.stats.principlesApplied++;
+  gainXP(PRINCIPLE_XP, 'espiritu', 1);
+  const b = liveBookBoss();
+  if (b) damageBoss(b, PRINCIPLE_DMG, `Principio aplicado: ${principleOfDay(bk).t}`);
+  save(); render();
+}
+
+function mentorSection() {
+  const bk = mentorBook() || MENTOR_BOOKS[0];
+  if (!mentorStart(bk)) {
+    return `<div class="panel" style="border-left:6px solid var(--teal)"><p class="sys-title">Mentor · Libro ${bk.n}</p>
+      <div class="book-title">${esc(bk.title)}</div><div class="muted">${esc(bk.author)}</div>
+      <p class="mentor-idea">${esc(bk.idea)}</p>
+      <p class="muted small">Al empezar: ${bk.principles.length} principios para aplicar mientras lees, un ejercicio para soltar en el Kit, una pregunta diaria en el Diario y un jefe propio: <b>${esc(bk.boss.name)}</b>.</p>
+      <button class="btn block" data-act="mentor-start" data-id="${bk.id}">✧ Empezar libro ${bk.n}</button></div>`;
+  }
+  const L = S.log[today()] || {};
+  const pr = principleOfDay(bk);
+  const b = bookBoss(bk);
+  const rel = (S.releases || []).filter(r => r.date >= mentorStart(bk)).length;
+  const book = (S.books || []).find(x => x.title.toLowerCase() === bk.title.toLowerCase());
+  const pct = book?.total ? Math.round(Math.min(100, book.page / book.total * 100)) : null;
+  const list = bk.principles.map((p, i) => `<details class="principle" ${p === pr ? 'open' : ''}><summary><span>${i + 1}</span>${esc(p.t)}</summary><p>${esc(p.d)}</p><p class="muted small">▸ Práctica: ${esc(p.p)}</p></details>`).join('');
+  return `<div class="panel" style="border-left:6px solid var(--teal)">
+      <div class="row between"><p class="sys-title">Mentor · Libro ${bk.n}</p><span class="muted small">Día ${mentorDay(bk)}</span></div>
+      <div class="book-title">${esc(bk.title)}</div><div class="muted">${esc(bk.author)}${pct !== null ? ` · leído ${pct}%` : book?.page ? ` · pág. ${book.page}` : ''}</div>
+      <p class="mentor-idea">${esc(bk.idea)}</p>
+      ${b ? `<button class="mentor-boss ${b.defeatedAt ? 'dead' : ''}" data-act="open-boss" data-id="${b.id}">
+        <div class="row between"><b>${b.defeatedAt ? '☠ ' : ''}Jefe ${bk.n}: ${esc(b.name)}</b><span class="muted small">${b.defeatedAt ? 'Derrotado' : `${b.hp}/${b.maxHp} HP`}</span></div>
+        <div class="bar hp"><i style="width:${b.hp / b.maxHp * 100}%"></i></div></button>` : ''}
+      <div class="row" style="gap:8px;margin-top:10px">
+        <button class="btn grow" data-act="tool" data-t="release">≈ Soltar ahora</button>
+        <button class="btn ghost grow" data-act="tool" data-t="journal">✎ Pregunta del día</button></div>
+      <p class="muted small" style="margin-bottom:0">${rel} sueltas · ${S.stats.principlesApplied} principios aplicados</p></div>
+    <div class="panel purple"><p class="sys-title">Principio de hoy</p>
+      <div class="book-title" style="font-size:18px">${esc(pr.t)}</div>
+      <p>${esc(pr.d)}</p>
+      <p class="mentor-practice">▸ ${esc(pr.p)}</p>
+      ${L.principleApplied ? '<p class="muted small" style="margin-bottom:0">✓ Aplicado hoy. Mañana toca otro.</p>' : `<button class="btn block" data-act="principle-apply">✓ Lo he aplicado hoy · +${PRINCIPLE_XP} XP</button>`}</div>
+    <div class="panel"><p class="sys-title">Los ${bk.principles.length} principios</p>${list}
+      <p class="muted small" style="margin-bottom:0">Resumen propio para aplicar el libro; no sustituye leerlo.</p></div>
+    <div class="panel"><p class="sys-title">Próximos libros</p><p class="muted small" style="margin:0">Cuando estés listo, aquí aparecerá el libro ${bk.n + 1} con su propio jefe.</p></div>`;
+}
+
+// --- Ejercicio de soltar
+const REL_EMOS = ['Miedo', 'Ansiedad', 'Ira', 'Culpa', 'Vergüenza', 'Pena', 'Apatía', 'Ansia', 'Orgullo', 'Frustración'];
+const REL_WHERE = ['Pecho', 'Garganta', 'Estómago', 'Cabeza', 'Hombros', 'Mandíbula', 'Todo el cuerpo'];
+let relTimer = null;
+function releaseSection() {
+  const recent = (S.releases || []).slice(0, 8).map(r => `<div class="log-item">≈ ${esc(r.emo)} <span class="muted">· ${r.before} → ${r.after} · ${fmtDate(r.date)}${r.dmg ? ` · −${r.dmg} HP` : ''}</span></div>`).join('');
+  const L = S.log[today()] || {};
+  const left = Math.max(0, RELEASE_XP_PER_DAY - (L.releaseXP || 0));
+  const b = liveBookBoss();
+  return `<div class="panel" style="border-left:6px solid var(--teal)"><p class="sys-title">Soltar</p>
+      <p class="muted" style="margin-top:0">Para cuando algo te pesa: miedo, enfado, agobio, culpa. Tres pasos, unos 2 minutos: <b>notar</b> la emoción en el cuerpo, <b>aceptarla</b> sin pelear y <b>dejarla ir</b>.</p>
+      <p class="muted small">${left ? `+${RELEASE_XP} XP · Espíritu +1 (te quedan ${left} con XP hoy)` : 'XP de hoy ya ganado, pero sigue sirviendo'}${b ? ` · Daña a ${esc(b.name)}` : ''}</p>
+      <button class="btn block" data-act="rel-start">≈ Empezar</button></div>
+    ${recent ? `<div class="panel"><p class="sys-title">Últimas sueltas</p>${recent}</div>` : ''}`;
+}
+function relOpen() {
+  clearInterval(relTimer); relTimer = null;
+  const r = ui.rel;
+  const steps = `<div class="rel-steps">${['Notar', 'Aceptar', 'Soltar', 'Ahora'].map((s, i) => `<i class="${r.step > i + 1 ? 'done' : r.step === i + 1 ? 'cur' : ''}">${s}</i>`).join('')}</div>`;
+  const slider = (id, v) => `<div class="row" style="gap:10px;align-items:center"><input type="range" id="${id}" min="0" max="10" value="${v}" class="grow" oninput="document.getElementById('${id}-v').textContent=this.value"><b class="rel-num" id="${id}-v">${v}</b></div>`;
+  let body = '';
+  if (r.step === 0) {
+    body = `<p style="margin-top:0">¿Qué sientes ahora mismo?</p>
+      <div class="chips">${REL_EMOS.map(e => `<button class="chip ${r.emo === e ? 'on' : ''}" data-act="rel-emo" data-v="${e}">${e}</button>`).join('')}</div>
+      <label class="f">¿Qué ha pasado? (opcional)</label><input class="input" id="rel-what" value="${esc(r.what || '')}" placeholder="En pocas palabras">
+      <label class="f">¿Con cuánta fuerza? (0-10)</label>${slider('rel-before', r.before ?? 6)}
+      <button class="btn block" style="margin-top:12px" data-act="rel-next">Siguiente</button>`;
+  } else if (r.step === 1) {
+    body = `${steps}<div class="book-title">Nótala</div>
+      <p>Cierra los ojos si puedes. No busques por qué ni de quién es la culpa: solo nota la sensación. ¿Dónde está? ¿Qué forma, peso o temperatura tiene?</p>
+      <div class="chips">${REL_WHERE.map(w => `<button class="chip ${r.where === w ? 'on' : ''}" data-act="rel-where" data-v="${w}">${w}</button>`).join('')}</div>
+      <div class="rel-timer" id="rel-count">20</div>
+      <button class="btn block" data-act="rel-next">Siguiente</button>`;
+  } else if (r.step === 2) {
+    body = `${steps}<div class="book-title">Acéptala</div>
+      <p>¿Puedes dejar que esté ahí, tal cual, sin intentar cambiarla? No tiene que gustarte. Solo permite que esté.</p>
+      ${r.resist ? '<p class="mentor-practice">Vale. Entonces permite también esa resistencia: «no quiero sentir esto, y también está bien». Respira y vuelve a mirar la sensación.</p>' : ''}
+      <div class="row" style="gap:8px"><button class="btn ghost grow" data-act="rel-resist">Me cuesta</button><button class="btn grow" data-act="rel-next">La permito</button></div>`;
+  } else if (r.step === 3) {
+    body = `${steps}<div class="book-title">Déjala ir</div>
+      <p>Respira lento. Con cada exhalación, deja de sujetarla. No la empujes: imagina que se afloja y baja, como una ola que se retira.</p>
+      <div class="breath-stage" style="width:180px;height:180px"><div class="breath-circle" id="rel-circle" style="transition-duration:5s"></div><div class="breath-label"><b id="rel-phase">Exhala</b><span id="rel-count">30</span></div></div>
+      <button class="btn block" data-act="rel-next">Siguiente</button>`;
+  } else {
+    body = `${steps}<div class="book-title">¿Y ahora?</div>
+      <p>Empezaste en <b>${r.first}</b>. ¿Con cuánta fuerza la notas ahora?</p>
+      ${slider('rel-after', Math.max(0, (r.before ?? 6) - 3))}
+      <p class="muted small">Si sigue alta, haz otra ronda. Soltar poco a poco también cuenta.</p>
+      <div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost grow" data-act="rel-again">Otra ronda</button><button class="btn grow" data-act="rel-finish">Terminar</button></div>`;
+  }
+  openModal(`<div class="panel" style="border-left:6px solid var(--teal)"><div class="row between"><p class="sys-title">Soltar${r.emo ? ` · ${esc(r.emo)}` : ''}${r.round > 1 ? ` · ronda ${r.round}` : ''}</p><button class="btn sm ghost" data-act="rel-cancel">✕</button></div>${body}</div>`);
+  if (r.step === 1 || r.step === 3) {
+    let left = r.step === 1 ? 20 : 30, t = 0;
+    const circle = document.getElementById('rel-circle');
+    if (circle) requestAnimationFrame(() => circle.classList.add('big'));
+    relTimer = setInterval(() => {
+      left--; t++;
+      const c = document.getElementById('rel-count');
+      if (!c) { clearInterval(relTimer); return; }
+      c.textContent = left > 0 ? left : '✓';
+      if (circle && t % 5 === 0) { const inhale = !circle.classList.contains('big'); circle.classList.toggle('big', inhale); document.getElementById('rel-phase').textContent = inhale ? 'Inhala' : 'Exhala'; }
+      if (left <= 0) { clearInterval(relTimer); beep(1); }
+    }, 1000);
+  }
+}
+function relNext() {
+  const r = ui.rel;
+  if (r.step === 0) {
+    if (!r.emo) { toast('Elige qué sientes', true); return; }
+    r.what = document.getElementById('rel-what').value.trim();
+    r.before = +document.getElementById('rel-before').value;
+    r.first ??= r.before;
+  }
+  if (r.step === 2) r.resist = false;
+  r.step++;
+  relOpen();
+}
+function relFinish() {
+  clearInterval(relTimer);
+  const r = ui.rel;
+  const after = +document.getElementById('rel-after').value;
+  const drop = Math.max(0, r.first - after);
+  const L = dayLog(today());
+  const b = liveBookBoss();
+  const dmg = b ? 8 + drop * 4 : 0;
+  (S.releases ||= []).unshift({ id: uid(), date: today(), ts: Date.now(), emo: r.emo, what: r.what || '', where: r.where || '', before: r.first, after, rounds: r.round, dmg });
+  S.releases = S.releases.slice(0, 300);
+  S.stats.releases++;
+  ui.rel = null;
+  closeModal();
+  let xpTxt = '';
+  if ((L.releaseXP || 0) < RELEASE_XP_PER_DAY) { L.releaseXP = (L.releaseXP || 0) + 1; gainXP(RELEASE_XP, 'espiritu', 1, true); xpTxt = `+${RELEASE_XP} XP · Espíritu +1`; }
+  addEvent(`Soltaste: ${r.emo} (${r.first} → ${after})`, 'up');
+  systemModal('SUELTA COMPLETADA', `<div class="big">${esc(r.emo)}</div><p>${r.first} → <b>${after}</b>${drop ? ` · ha bajado ${drop}` : ''}</p>
+    ${b ? `<p>−${dmg} HP a <b>${esc(b.name)}</b></p>` : ''}${xpTxt ? `<p class="xp-chip">${xpTxt}</p>` : ''}
+    <p class="muted small">${drop ? 'Bien hecho. Lo que no se resiste, se va.' : 'Aunque no haya bajado, has practicado. A veces se suelta un rato después.'}</p>`);
+  if (b) damageBoss(b, dmg, `Soltaste ${r.emo.toLowerCase()} (${r.first} → ${after})${r.what ? `: ${r.what}` : ''}`);
   save(); render();
 }
 
@@ -2044,6 +2283,7 @@ document.addEventListener('click', e => {
     case 'breath-start': startBreath(); break;
     case 'breath-stop': stopBreath(false); break;
     case 'open-ach': openAchievement(el.dataset.id); break;
+    case 'tool-go': ui.tab = 'focus'; ui.tool = el.dataset.t; render(); window.scrollTo(0, 0); break;
     case 'tool': ui.tool = el.dataset.t; render(); window.scrollTo(0, 0); break;
     case 'medit-preset': ui.meditMin = +el.dataset.min; render(); break;
     case 'medit-start': startMedit(); break;
@@ -2059,6 +2299,17 @@ document.addEventListener('click', e => {
     case 'book-read': readPages(); break;
     case 'book-finish': finishBook(); break;
     case 'journal-save': saveJournal(); break;
+    case 'journal-q': ui.jq = !ui.jq; render(); break;
+    case 'mentor-start': startMentorBook(id); break;
+    case 'principle-apply': applyPrinciple(); break;
+    case 'rel-start': unlockAudio(); ui.rel = { step: 0, round: 1 }; relOpen(); break;
+    case 'rel-emo': ui.rel.emo = el.dataset.v; ui.rel.what = document.getElementById('rel-what').value; ui.rel.before = +document.getElementById('rel-before').value; relOpen(); break;
+    case 'rel-where': ui.rel.where = el.dataset.v; document.querySelectorAll('[data-act=rel-where]').forEach(x => x.classList.toggle('on', x === el)); break;
+    case 'rel-resist': ui.rel.resist = true; relOpen(); break;
+    case 'rel-next': relNext(); break;
+    case 'rel-again': ui.rel.before = +document.getElementById('rel-after').value; ui.rel.round++; ui.rel.step = 1; relOpen(); break;
+    case 'rel-finish': relFinish(); break;
+    case 'rel-cancel': clearInterval(relTimer); ui.rel = null; closeModal(); break;
     case 'journal-mood': ui.mood = +el.dataset.m; document.querySelectorAll('.mood').forEach(x => x.classList.toggle('on', x === el)); break;
     case 'journal-del': confirmModal('Borrar entrada', 'La entrada se eliminará del diario.', () => { S.journal = S.journal.filter(j => j.id !== id); save(); render(); }, 'Borrar'); break;
     case 'habit': toggleHabit(id); break;
