@@ -2418,6 +2418,8 @@ processDays();
 tickFocus();
 tickTools();
 render();
+// Libro uno se activa solo la primera vez que se abre esta versión.
+if (S.startDate && !S.mentor) startMentorBook(MENTOR_BOOKS[0].id);
 updateBadge();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
