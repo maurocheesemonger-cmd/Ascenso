@@ -699,6 +699,7 @@ function renderMissions() {
   const prompt = REFLECTION_PROMPTS[diffDays('2026-01-01', t) % REFLECTION_PROMPTS.length];
   let html = statusPanel();
   html += mainGoalBanner();
+  html += trainTodayPanel();
 
   if (L.penalty) {
     html += `<div class="panel danger"><p class="sys-title">Misión de castigo</p>
@@ -1522,9 +1523,9 @@ const TOOLS = [
 ];
 function renderTools() {
   const tool = ui.tool || 'focus';
-  const live = { focus: S.focus && ['work', 'break', 'wait'].includes(S.focus.mode), medit: !!S.medit, workout: !!S.workout };
+  const live = { focus: S.focus && ['work', 'break', 'wait'].includes(S.focus.mode), medit: !!S.medit, workout: !!S.train?.active };
   const grid = `<div class="tools">${TOOLS.map(t => `<button class="tool ${tool === t.k ? 'on' : ''}" data-act="tool" data-t="${t.k}" style="--tc:${t.color}"><span class="ticon">${t.icon}</span><span>${t.name}</span>${live[t.k] ? '<i class="live"></i>' : ''}</button>`).join('')}</div>`;
-  const body = { focus: focusSection, medit: meditSection, breath: breathSection, workout: workoutSection, read: readSection, journal: journalSection, mentor: mentorSection, release: releaseSection }[tool]();
+  const body = { focus: focusSection, medit: meditSection, breath: breathSection, workout: trainSection, read: readSection, journal: journalSection, mentor: mentorSection, release: releaseSection }[tool]();
   return `<div class="dayhead" style="font-size:34px">HERRAMIENTAS</div>${grid}${body}`;
 }
 function tickTools() { tickMedit(); tickRest(); }
@@ -2415,6 +2416,7 @@ setInterval(() => {
 
 /* ======================= Inicio ======================= */
 processDays();
+initTrain();
 tickFocus();
 tickTools();
 render();
