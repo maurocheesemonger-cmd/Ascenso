@@ -21,13 +21,14 @@ const DIFFS = {
 };
 const WEEKDAYS = ['D', 'L', 'M', 'X', 'J', 'V', 'S']; // getDay(): 0 = domingo
 
+// Nombres de rango: solo se cambian aquí. La letra (r) se usa por dentro para colores y dificultad.
 const RANKS = [
-  { r: 'E', min: 1, title: 'Despertado' },
-  { r: 'D', min: 5, title: 'Aprendiz' },
-  { r: 'C', min: 10, title: 'Guerrero' },
-  { r: 'B', min: 18, title: 'Élite' },
-  { r: 'A', min: 27, title: 'Maestro' },
-  { r: 'S', min: 40, title: 'Monarca de sí mismo' },
+  { r: 'E', min: 1, title: 'Academia' },
+  { r: 'D', min: 5, title: 'Genin' },
+  { r: 'C', min: 10, title: 'Chunin' },
+  { r: 'B', min: 18, title: 'Jonin' },
+  { r: 'A', min: 27, title: 'ANBU' },
+  { r: 'S', min: 40, title: 'Kage' },
 ];
 
 const PRESET_HABITS = [
@@ -251,8 +252,8 @@ function gainXP(amount, attr, pts = 0, silent = false) {
     const evo = fA > fB ? `<div class="evo-up">${myAvatar(after.lvl)}</div><div class="muted small">EVOLUCIÓN · NUEVA FORMA</div><div class="big">${FORMS[fA].name}</div><p class="muted">${esc(FORMS[fA].desc)}</p>` : '';
     if (fA > fB) addEvent(`Evolución: ${FORMS[fA].name}`, 'up');
     if (rankAfter.r !== rankBefore.r) {
-      addEvent(`Nuevo rango: ${rankAfter.r}`, 'up');
-      systemModal('NUEVO RANGO', `${evo}<div class="rank-badge r-${rankAfter.r}" style="margin:10px auto">${rankAfter.r}</div><div class="big">${esc(rankAfter.title)}</div><p class="muted">Has alcanzado el rango ${rankAfter.r}.</p>`);
+      addEvent(`Nuevo rango: ${rankAfter.title}`, 'up');
+      systemModal('NUEVO RANGO', `${evo}<div class="rank-badge r-${rankAfter.r}" style="margin:10px auto">${esc(rankAfter.title)}</div><p class="muted">Has alcanzado el rango ${esc(rankAfter.title)}.</p>`);
     } else if (evo) {
       systemModal('EVOLUCIÓN', `${evo}<p class="muted">Nivel ${after.lvl}.</p>`);
     } else {
@@ -683,10 +684,10 @@ function statusPanel() {
       <div class="hero-grid"><div class="hero-info">
         <h1>${esc(S.profile.name || 'Cazador')}</h1>
         <div class="lv"><span>LV</span>${li.lvl}</div>
-        <div class="muted small">${esc(rk.title)} · ${li.cur}/${li.need} XP</div>
+        <div class="muted small">Rango ${esc(rk.title)} · ${li.cur}/${li.need} XP</div>
         <div class="form-name">◇ ${FORMS[formIndex(li.lvl)].name}</div>
       </div>
-      <button class="hero-avatar" data-act="evolution" aria-label="Ver evolución">${myAvatar(li.lvl)}<div class="rank-badge r-${rk.r}">${rk.r}</div></button></div>
+      <button class="hero-avatar" data-act="evolution" aria-label="Ver evolución">${myAvatar(li.lvl)}<div class="rank-badge r-${rk.r}">${esc(rk.title)}</div></button></div>
       <div class="segbar">${bar}</div>
       <div class="minis">${mini}</div>
     </div>`;
@@ -993,8 +994,9 @@ async function buildWallpaper() {
   // insignia de rango
   x.save(); x.translate(ax + aw - 40, ay + 30); x.rotate(-4 * Math.PI / 180);
   const rcol = { S: '#e2bb55', A: '#c56f7c', B: '#8c7db3', C: '#6e9e98', D: '#87a06a', E: '#b7aa92' }[rk.r];
-  x.fillStyle = ink; x.fillRect(-60, -60, 150, 150); x.fillStyle = rcol; x.fillRect(-70, -70, 140, 140); x.strokeStyle = ink; x.lineWidth = 8; x.strokeRect(-70, -70, 140, 140);
-  x.fillStyle = ink; x.font = "96px 'Archivo Black'"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(rk.r, 0, 6); x.restore();
+  x.font = "64px 'Archivo Black'"; const rw = Math.max(140, x.measureText(rk.title.toUpperCase()).width + 60);
+  x.fillStyle = ink; x.fillRect(-rw + 80, -50, rw, 110); x.fillStyle = rcol; x.fillRect(-rw + 70, -60, rw, 110); x.strokeStyle = ink; x.lineWidth = 8; x.strokeRect(-rw + 70, -60, rw, 110);
+  x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(rk.title.toUpperCase(), 70 - rw / 2, 0); x.restore();
   // textos
   x.textAlign = 'left'; x.textBaseline = 'alphabetic';
   const y0 = ay + ah + 150;
@@ -1004,7 +1006,7 @@ async function buildWallpaper() {
   x.font = "700 56px 'Space Mono'"; x.fillStyle = amber; x.fillText('LV', ax, y0 + 70);
   x.font = "84px 'Archivo Black'"; x.fillStyle = text; x.textAlign = 'right';
   x.fillText((S.profile.name || 'Cazador').slice(0, 14), ax + aw, y0 + 70);
-  x.font = "400 38px 'Space Mono'"; x.fillStyle = muted; x.fillText(rk.title, ax + aw, y0 + 140);
+  x.font = "400 38px 'Space Mono'"; x.fillStyle = muted; x.fillText(`Rango ${rk.title}`, ax + aw, y0 + 140);
   x.textAlign = 'left';
   // barra XP segmentada
   const segs = 12, sw = (aw - (segs - 1) * 12) / segs, filled = Math.floor(li.cur / li.need * segs), by = y0 + 220;
@@ -1235,8 +1237,8 @@ const ACHIEVEMENTS = [
   { id: 'release30', icon: '≈', name: 'Mochila ligera', desc: 'Suelta 30 emociones.', xp: 150, goal: 30, m: s => s.stats.releases },
   { id: 'principle10', icon: '✧', name: 'Alumno aplicado', desc: 'Aplica 10 principios del mentor.', xp: 80, goal: 10, m: s => s.stats.principlesApplied },
   { id: 'journal10', icon: '✎', name: 'Diario de a bordo', desc: 'Escribe 10 entradas en el diario.', xp: 60, goal: 10, m: s => s.stats.journalEntries },
-  { id: 'lvl5', icon: 'D', name: 'Rango D', desc: 'Llega al nivel 5.', xp: 50, goal: 5, m: s => levelInfo(s.xp).lvl },
-  { id: 'lvl10', icon: 'C', name: 'Rango C', desc: 'Llega al nivel 10.', xp: 100, goal: 10, m: s => levelInfo(s.xp).lvl },
+  { id: 'lvl5', icon: 'G', name: `Rango ${RANKS[1].title}`, desc: 'Llega al nivel 5.', xp: 50, goal: 5, m: s => levelInfo(s.xp).lvl },
+  { id: 'lvl10', icon: 'C', name: `Rango ${RANKS[2].title}`, desc: 'Llega al nivel 10.', xp: 100, goal: 10, m: s => levelInfo(s.xp).lvl },
   { id: 'day33', icon: '▲', name: 'Medio camino', desc: 'Llega al día 33 del programa.', xp: 150, goal: 33, m: () => programDay() },
   { id: 'day66', icon: '▲', name: 'Despertar completado', desc: 'Llega al día 66 del programa.', xp: 500, goal: 66, m: () => programDay() },
 ];

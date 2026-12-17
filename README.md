@@ -1,6 +1,6 @@
 # Ascenso · Sistema de Despertar
 
-PWA de hábitos gamificada: misiones diarias, XP, rangos E–S, Modo Duro, misión sorpresa semanal, jefes de creencias, retos sorpresa según tu rango, programa de 66 días, emblemas, temporizador de foco y respiración guiada.
+PWA de hábitos gamificada: misiones diarias, XP, rangos ninja (Academia a Kage), Modo Duro, misión sorpresa semanal, jefes de creencias, retos sorpresa según tu rango, programa de 66 días, emblemas, temporizador de foco y respiración guiada.
 
 Web estática (HTML + CSS + JS, sin compilación). Se publica con GitHub Pages desde la rama `main`.
 
