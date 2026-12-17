@@ -107,7 +107,7 @@ h1 { font-family: var(--display); font-size: 26px; margin: 0; letter-spacing: -.
 .mini:nth-child(3) b { color: var(--amber); } .mini:nth-child(4) b { color: var(--violet); } .mini:nth-child(5) b { color: var(--rose); }
 
 .rank-badge {
-  width: 46px; height: 46px; flex: none; display: grid; place-items: center; font-family: var(--display);
+  min-width: 46px; height: 46px; padding: 0 10px; text-transform: uppercase; flex: none; display: grid; place-items: center; font-family: var(--display);
   font-size: 24px; color: var(--ink); background: var(--muted); border: 2px solid var(--ink);
   box-shadow: 3px 3px 0 var(--ink); transform: rotate(-4deg);
 }
@@ -235,7 +235,7 @@ textarea.input { min-height: 84px; resize: vertical; }
 .modal .panel { margin: 0 5px 5px 0; }
 .sys-banner { text-align: center; padding: 6px 0; }
 .sys-banner .big { font-family: var(--display); font-size: 30px; color: var(--text); margin: 8px 0; text-shadow: 2px 2px 0 var(--ink); }
-.sys-banner .rank-badge { width: 64px; height: 64px; font-size: 34px; }
+.sys-banner .rank-badge { width: max-content; height: 64px; font-size: 30px; padding: 0 18px; }
 @keyframes pop { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
@@ -429,7 +429,7 @@ input[type=checkbox] { accent-color: var(--amber); width: 22px; height: 22px; }
     repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 2px, transparent 2px 4px), radial-gradient(circle at 50% 40%, #3a2f22, #15120e 70%);
   border: 2px solid var(--ink); border-radius: 3px; box-shadow: 4px 4px 0 var(--ink); cursor: pointer; overflow: visible; }
 .hero-avatar .avatar-svg { display: block; width: 100%; height: auto; }
-.hero-avatar .rank-badge { position: absolute; top: -12px; right: -10px; width: 38px; height: 38px; font-size: 20px; }
+.hero-avatar .rank-badge { position: absolute; top: -12px; right: -10px; min-width: 0; height: 30px; padding: 0 8px; font-size: 13px; }
 .avatar-svg .av-body { animation: none; }
 .avatar-svg .av-eyes { animation: aveyes 5s infinite; }
 .avatar-svg .av-aura { animation: avaura 3s ease-in-out infinite; transform-origin: 60px 70px; }
