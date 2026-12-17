@@ -665,6 +665,7 @@ function render() {
   const bar = document.getElementById('tabbar');
   if (!S.startDate) { bar.classList.add('hidden'); app.innerHTML = renderOnboarding(); return; }
   bar.classList.remove('hidden');
+  applyTheme();
   bar.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.tab === ui.tab));
   app.innerHTML = { missions: renderMissions, goals: renderGoals, bosses: renderBosses, focus: renderTools, progress: renderProgress, system: renderSystem }[ui.tab]();
 }
@@ -829,6 +830,21 @@ function renderProgress() {
     <div class="panel"><p class="sys-title">Registro del sistema</p>${ev}</div>`;
 }
 
+/* ======================= Tema Winter Arc ======================= */
+function applyTheme() {
+  const w = S.settings?.theme === 'winter';
+  document.documentElement.classList.toggle('winter', w);
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = w ? '#0b1322' : '#15120e';
+}
+function winterPanel() {
+  const on = S.settings.theme === 'winter';
+  return `<div class="panel winter-panel"><p class="sys-title">Tema</p>
+    <div class="row between"><div class="grow"><div class="wa-title">Winter <span>Arc</span></div>
+      <span class="muted">Noche polar: blancos fríos, azul hielo, aurora y nieve cayendo. Para el reto de enero.</span></div>
+    <label class="switch"><input type="checkbox" id="wintermode" ${on ? 'checked' : ''}><span></span></label></div>
+    <div class="wa-preview"><i style="background:#0b1322"></i><i style="background:#1b2b45"></i><i style="background:#cfe8fb"></i><i style="background:#6fb4ec"></i><i style="background:#7fe3c6"></i><i style="background:#c7a6ee"></i></div></div>`;
+}
 function renderSystem() {
   const hs = S.habits.filter(h => !h.archivedAt);
   const list = hs.map(h => `<div class="h-item"><div class="grow"><div>${esc(h.name)}</div>
@@ -839,6 +855,7 @@ function renderSystem() {
       <label class="f">Objetivo principal</label><input class="input" id="p-goal" value="${esc(S.profile.goal)}">
       <button class="btn sm" style="margin-top:10px" data-act="save-profile">Guardar perfil</button></div>
     <div class="panel"><div class="row between"><p class="sys-title">Misiones diarias</p><button class="btn sm" data-act="new-habit">＋ Añadir</button></div>${list}</div>
+    ${winterPanel()}
     ${surpriseSettingsPanel()}
     <div class="panel danger"><p class="sys-title">Modo Duro</p>
       <div class="row between"><span class="grow muted">Si no completas tus misiones pierdes el XP que valían y recibes una misión de castigo.</span>
@@ -2398,6 +2415,12 @@ document.addEventListener('change', e => {
     S.settings.hardMode = e.target.checked;
     addEvent(`Modo Duro ${S.settings.hardMode ? 'activado' : 'desactivado'}`);
     save(); render();
+  }
+  if (e.target.id === 'wintermode') {
+    S.settings.theme = e.target.checked ? 'winter' : '';
+    addEvent(`Tema Winter Arc ${e.target.checked ? 'activado' : 'desactivado'}`);
+    save(); render();
+    if (e.target.checked) toast('❄ Winter Arc activado');
   }
   if (e.target.id === 'import-file' && e.target.files[0]) importData(e.target.files[0]);
 });

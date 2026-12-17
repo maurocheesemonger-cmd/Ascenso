@@ -542,3 +542,109 @@ input[type=range] { accent-color: var(--teal); height: 28px; }
 .emom-rate .red { grid-column: 1 / -1; }
 #app a { color: var(--teal); }
 .step .check[data-tr=ms] { cursor: pointer; border-color: var(--amber); }
+
+/* ======================= Tema Winter Arc (opcional, se activa en Sistema) =======================
+   Noche polar: azul marino profundo, blancos fríos, acentos hielo y aurora. Mismo carácter lofi
+   (grano, bordes duros, sombras planas) pero en frío. Todo se aplica con la clase html.winter. */
+html.winter {
+  --bg: #0b1322;
+  --card: #132036;
+  --card2: #1b2b45;
+  --ink: #040810;
+  --line: #2a3d5c;
+  --text: #f1f6fc;
+  --muted: #93a8c4;
+  --amber: #cfe8fb;   /* acento principal: blanco hielo */
+  --orange: #6fb4ec;  /* azul glaciar */
+  --teal: #7fe3c6;    /* verde aurora */
+  --rose: #c7a6ee;    /* lila aurora */
+  --violet: #a8a0f0;
+  --moss: #8fdcb4;
+  --good: #8fdcb4;
+  --bad: #f2828e;
+  --gold: #f4ecc8;
+  --purple: #a8a0f0;
+}
+html.winter body {
+  background:
+    radial-gradient(ellipse 70% 32% at 72% -4%, rgba(127, 227, 198, 0.30), transparent 70%),
+    radial-gradient(ellipse 55% 26% at 18% 2%, rgba(168, 160, 240, 0.22), transparent 70%),
+    radial-gradient(ellipse 90% 40% at 50% 112%, rgba(207, 232, 251, 0.10), transparent 70%),
+    linear-gradient(180deg, #0f1a2e, #0b1322 45%, #080e1a);
+  background-attachment: fixed;
+}
+html.winter body::after { opacity: .14; }
+/* nieve: dos capas de copos que caen despacio (se desactiva si el iPhone pide menos movimiento) */
+.snow { display: none; }
+html.winter .snow { display: block; position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+html.winter .snow i {
+  position: absolute; inset: 0; background-repeat: repeat;
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, rgba(255,255,255,.75), transparent 60%),
+    radial-gradient(1.2px 1.2px at 90px 110px, rgba(255,255,255,.55), transparent 60%),
+    radial-gradient(2.6px 2.6px at 150px 60px, rgba(255,255,255,.6), transparent 60%),
+    radial-gradient(1.2px 1.2px at 60px 170px, rgba(255,255,255,.45), transparent 60%);
+  background-size: 200px 200px; animation: snowfall1 22s linear infinite; opacity: .85;
+}
+html.winter .snow i + i { background-size: 320px 320px; animation: snowfall2 38s linear infinite; opacity: .55; filter: blur(.6px); }
+@keyframes snowfall1 { from { background-position: 0 0; } to { background-position: 40px 200px; } }
+@keyframes snowfall2 { from { background-position: 0 0; } to { background-position: -30px 320px; } }
+@media (prefers-reduced-motion: reduce) { html.winter .snow i { animation: none; } }
+html.winter #app { position: relative; z-index: 2; }
+
+/* colores fijos del tema base pasados a frío */
+html.winter .panel.danger { background: linear-gradient(180deg, #2a1c2b, var(--card)); }
+html.winter .panel.gold { background: linear-gradient(180deg, #1f2c40, var(--card)); }
+html.winter .panel.purple { background: linear-gradient(180deg, #1f2042, var(--card)); }
+html.winter .panel.hero {
+  background:
+    linear-gradient(115deg, rgba(127,227,198,.10), transparent 40%),
+    linear-gradient(295deg, rgba(168,160,240,.10), transparent 45%),
+    repeating-linear-gradient(135deg, rgba(255,255,255,.02) 0 8px, transparent 8px 16px),
+    var(--card);
+}
+html.winter .pill.fire, html.winter .streak { background: #1d3150; color: #bfe2ff; }
+html.winter .segbar i, html.winter .bar, html.winter .mini-bar, html.winter .stack, html.winter .hbar,
+html.winter .pomo-dots i, html.winter .tr-week i, html.winter .emom-dots i, html.winter .rel-steps i { background: #24344f; }
+html.winter .lv { text-shadow: 4px 4px 0 #3a6fa8; }
+html.winter .rank-badge.r-E { background: #b8c7da; }
+html.winter .mission.done, html.winter .mission-card.done { background: #0f1a2c; }
+html.winter .input { background: #0a1220; }
+html.winter .input::placeholder, html.winter .cell, html.winter .skip-link, html.winter .tabbar button { color: #5d7392; }
+html.winter .tabbar { background: #070d18; }
+html.winter .tabbar button.active { color: #ffffff; text-shadow: 0 0 10px rgba(207,232,251,.45); }
+html.winter .cell { background: #1a2740; }
+html.winter .cell.c0 { background: #4a2438; }
+html.winter .cell.c1 { background: #24446a; }
+html.winter .cell.c2 { background: #3b7fb0; }
+html.winter .modal-bg { background: rgba(4, 8, 16, 0.82); }
+html.winter .pick.on { background: #213654; }
+html.winter .ring-bg { stroke: #1a2740; }
+html.winter .boss-link { background: #2a1c2b; color: #f6c0c8; }
+html.winter .class-card { background: linear-gradient(135deg, #16263f, #1d1c3c 70%), var(--card); }
+html.winter .rest.on { background: #133230; }
+html.winter .mood.on { background: #213654; }
+html.winter .goal-banner { background: linear-gradient(90deg, #1d3150, var(--card)); }
+html.winter .hero-avatar, html.winter .evo-hero .avatar-svg, html.winter .evo-up .avatar-svg {
+  background: radial-gradient(circle at 50% 40%, #24406a, #0b1322 70%); }
+html.winter .evo .avatar-svg, html.winter .wp-prev { background: #0b1322; }
+html.winter .mentor-boss { background: #2a1c2b; }
+html.winter .mentor-q { background: linear-gradient(90deg, #12302c, var(--card)); }
+html.winter .rel-steps i.done { background: #1d4a45; }
+html.winter .tr-load { background: #1d3150; }
+html.winter .tr-no { color: #f6a5ae; }
+html.winter .emom, html.winter .emom-screen { background: radial-gradient(circle at 50% 30%, #1b2d4a, #070d18 75%); }
+.winter-panel .switch input:checked + span { background: var(--amber); }
+
+/* tarjeta del ajuste en Sistema */
+.winter-panel { overflow: hidden; }
+.winter-panel .wa-title { font-family: var(--display); font-size: 24px; line-height: 1; margin: 2px 0 6px; }
+.winter-panel .wa-title span { color: #8cc8f2; }
+.wa-preview { display: flex; gap: 6px; margin: 10px 0 4px; }
+.wa-preview i { flex: 1; height: 16px; border: 2px solid var(--ink); }
+html.winter .winter-panel {
+  background:
+    radial-gradient(ellipse 80% 60% at 85% 0%, rgba(127,227,198,.20), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 10% 0%, rgba(168,160,240,.16), transparent 70%),
+    var(--card);
+}
