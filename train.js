@@ -737,10 +737,13 @@ function initTrain() { if (S.startDate) { tr(); ensureMuBoss(); } if (S.train?.a
 
 /* ======================= Jefe Muscle up ======================= */
 // Jefe físico: pierde 1 HP por cada dominada registrada en Entreno (EMOM de dominadas y tests de máximo).
-const MU_HP = 200;
+const MU_HP = 400;
 const muBoss = () => S.bosses.find(b => b.kind === 'muscleup' && !b.defeatedAt);
 function ensureMuBoss() {
   const t = tr();
+  // Si el jefe ya existía con menos vida, se le sube al nuevo máximo sin perder los golpes dados.
+  const old = S.bosses.find(b => b.kind === 'muscleup' && !b.defeatedAt && b.maxHp < MU_HP);
+  if (old) { old.hp += MU_HP - old.maxHp; old.maxHp = MU_HP; save(); }
   if (t.ms.muBoss) return;
   t.ms.muBoss = today();
   S.bosses.push({ id: uid(), kind: 'muscleup', name: 'Muscle up', belief: 'No soy capaz de subir por encima de la barra', truth: 'Cada dominada me acerca. La barra se queda abajo.', hp: MU_HP, maxHp: MU_HP, evidence: [], createdAt: today(), defeatedAt: null });
