@@ -606,6 +606,11 @@ html.winter .panel.hero {
 html.winter .pill.fire, html.winter .streak { background: #1d3150; color: #bfe2ff; }
 html.winter .segbar i, html.winter .bar, html.winter .mini-bar, html.winter .stack, html.winter .hbar,
 html.winter .pomo-dots i, html.winter .tr-week i, html.winter .emom-dots i, html.winter .rel-steps i { background: #24344f; }
+/* los estados "lleno" deben ganar al fondo vacío del tema invernal */
+html.winter .segbar i.on, html.winter .pomo-dots i.done { background: var(--orange); }
+html.winter .tr-week i.on, html.winter .emom-dots i.done { background: var(--moss); }
+html.winter .pomo-dots i.cur, html.winter .emom-dots i.cur { background: var(--amber); }
+html.winter .rel-steps i.cur { background: var(--teal); }
 html.winter .lv { text-shadow: 4px 4px 0 #3a6fa8; }
 html.winter .rank-badge.r-E { background: #b8c7da; }
 html.winter .mission.done, html.winter .mission-card.done { background: #0f1a2c; }
