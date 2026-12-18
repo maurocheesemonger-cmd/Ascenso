@@ -752,7 +752,7 @@ function renderBosses() {
 }
 function bossCard(b) {
   return `<div class="panel ${b.defeatedAt ? '' : 'danger'} boss ${b.defeatedAt ? 'defeated' : ''}" data-act="open-boss" data-id="${b.id}">
-    ${b.bookId ? `<div class="b-tag">LIBRO ${MENTOR_BOOKS.find(x => x.id === b.bookId)?.n || ''} · ${esc(MENTOR_BOOKS.find(x => x.id === b.bookId)?.title || '')}</div>` : ''}<div class="row between"><span class="b-name">${b.defeatedAt ? '☠ ' : ''}${esc(b.name)}</span><span class="muted small">${b.defeatedAt ? 'Derrotado' : `${b.hp}/${b.maxHp} HP`}</span></div>
+    ${b.kind === 'muscleup' ? '<div class="b-tag">JEFE FÍSICO · DOMINADAS</div>' : ''}${b.bookId ? `<div class="b-tag">LIBRO ${MENTOR_BOOKS.find(x => x.id === b.bookId)?.n || ''} · ${esc(MENTOR_BOOKS.find(x => x.id === b.bookId)?.title || '')}</div>` : ''}<div class="row between"><span class="b-name">${b.defeatedAt ? '☠ ' : ''}${esc(b.name)}</span><span class="muted small">${b.defeatedAt ? 'Derrotado' : `${b.hp}/${b.maxHp} HP`}</span></div>
     <div class="b-belief">«${esc(b.belief)}»</div>
     <div class="bar hp"><i style="width:${b.hp / b.maxHp * 100}%"></i></div>
     <div class="muted small" style="margin-top:6px">${b.evidence.length} golpes registrados</div></div>`;
@@ -765,6 +765,7 @@ function openBoss(id) {
     <div class="row between"><p class="sys-title">${esc(b.name)}</p><button class="btn sm ghost" data-act="close-modal">✕</button></div>
     <p style="margin:0"><span class="muted small">CREENCIA</span><br><i>«${esc(b.belief)}»</i></p>
     <p><span class="muted small">NUEVA VERDAD</span><br><b>${esc(b.truth || '—')}</b></p>
+    ${b.kind === 'muscleup' && !b.defeatedAt ? '<p class="muted small">Jefe físico: pierde 1 HP por cada dominada que registras en Kit › Entreno (EMOM de dominadas y tests de máximo).</p>' : ''}
     ${b.bookId && !b.defeatedAt ? '<p class="muted small">Jefe del libro: pierde vida cuando sueltas emociones (Kit › Soltar), aplicas el principio del día o respondes la pregunta del Diario.</p>' : ''}
     <div class="bar hp"><i style="width:${b.hp / b.maxHp * 100}%"></i></div>
     <div class="muted small" style="margin:4px 0 10px">${b.hp}/${b.maxHp} HP</div>

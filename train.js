@@ -263,6 +263,8 @@ function finishSession() {
   S.stats.workouts++;
   const L = dayLog(today()); L.workoutMin = (L.workoutMin || 0) + minutes;
   gainXP(xp, 'cuerpo', 2, true);
+  const pulls = recs.filter(r => r.pillar === 'pull' && r.emom).reduce((n, r) => n + (r.emom.total || 0), 0);
+  hitMuBoss(pulls, `Entreno ${a.session}: ${pulls} dominadas`);
   if (allDone) gainXP(0, 'disciplina', 1, true);
   addEvent(`Entreno ${a.session}: ${minutes} min`, 'up');
   const extra = creditHabit(habitId, minutes);
@@ -380,6 +382,7 @@ function recordMax(kind) {
     const p = t[kind], pr = v > p.max;
     p.max = v; p.hist.push({ date: today(), reps: v });
     if (pr) { gainXP(TR_XP.pr, 'cuerpo', 1); addEvent(`Récord en ${kind === 'pull' ? 'dominadas' : 'fondos'}: ${v}`, 'up'); } else toast('Guardado');
+    if (kind === 'pull') hitMuBoss(v, `Test de máximo: ${v} dominadas`);
     if (kind === 'pull' && v >= 8 && !t.ms.muNote) { t.ms.muNote = today(); systemModal('NUEVA FASE', '<p>Ya estás en 8 dominadas o más. Según Miguel, a partir de 8-10 limpias toca empezar con <b>transiciones de muscle up</b>.</p>'); }
   }
   checkTrMilestones(); save(); render();
@@ -730,4 +733,24 @@ setInterval(() => {
 }, 500);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.train?.active?.emom) { renderEmom(); if (!emomWake) navigator.wakeLock?.request('screen').then(w => { emomWake = w; }).catch(() => {}); } });
 // Se llama desde app.js al arrancar: si se cerró la app con un EMOM a medias, se vuelve a mostrar.
-function initTrain() { if (S.startDate) tr(); if (S.train?.active?.emom) renderEmom(); }
+function initTrain() { if (S.startDate) { tr(); ensureMuBoss(); } if (S.train?.active?.emom) renderEmom(); }
+
+/* ======================= Jefe Muscle up ======================= */
+// Jefe físico: pierde 1 HP por cada dominada registrada en Entreno (EMOM de dominadas y tests de máximo).
+const MU_HP = 200;
+const muBoss = () => S.bosses.find(b => b.kind === 'muscleup' && !b.defeatedAt);
+function ensureMuBoss() {
+  const t = tr();
+  if (t.ms.muBoss) return;
+  t.ms.muBoss = today();
+  S.bosses.push({ id: uid(), kind: 'muscleup', name: 'Muscle up', belief: 'No soy capaz de subir por encima de la barra', truth: 'Cada dominada me acerca. La barra se queda abajo.', hp: MU_HP, maxHp: MU_HP, evidence: [], createdAt: today(), defeatedAt: null });
+  addEvent('Jefe invocado: Muscle up');
+  save();
+  systemModal('NUEVO JEFE', `<div class="big">Muscle up</div><p>Se derrota a base de <b>dominadas</b>. Cada dominada que registres en Kit › Entreno le quita 1 HP.</p><p class="muted small">Tiene ${MU_HP} HP. Cuentan las de los EMOM de dominadas y las de tus tests de máximo en Pilares.</p>`, 'danger');
+}
+function hitMuBoss(reps, text) {
+  const b = muBoss();
+  if (!b || !(reps > 0)) return;
+  damageBoss(b, reps, text);
+  if (!b.defeatedAt) toast(`−${reps} HP a Muscle up`);
+}
