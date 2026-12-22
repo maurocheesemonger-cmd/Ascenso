@@ -699,3 +699,4 @@ html.winter .panel.yd { border-left-color: var(--amber); }
 .rl-mv:disabled { opacity: .3; }
 .rl-row .btn { flex: none; min-height: 40px; }
 .rl-cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl-ask { margin-top: 12px; padding: 12px; background: var(--card2); border: 2px solid var(--ink); border-left: 6px solid var(--orange); border-radius: 3px; }
