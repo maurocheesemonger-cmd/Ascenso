@@ -708,27 +708,47 @@ html.winter .panel.yd { border-left-color: var(--amber); }
 .path-panel { border-left: 6px solid var(--pc); }
 .path-panel .sys-title { color: var(--pc); }
 .path-panel .mini-bar i { background: var(--pc); }
-.path-num { font-family: var(--display); font-size: 24px; line-height: 1; margin-bottom: 12px; }
-.path-num small { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.path-panel .btn, .path-panel .chip { min-height: 44px; }
+.path-x { width: 44px; padding: 0; margin-bottom: 12px; }
+.path-num { font-family: var(--display); font-size: 24px; line-height: 1; margin-bottom: 12px; white-space: nowrap; }
+.path-num small { font-family: var(--mono); font-size: 13px; color: var(--muted); }
 .path-ico { flex: none; width: 46px; height: 46px; display: grid; place-items: center; background: var(--pc); color: var(--ink); border: 2px solid var(--ink); border-radius: 3px; }
 .path-ico .path-svg { width: 30px; height: 30px; }
 .path-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px; margin-bottom: 10px; background: var(--card2); color: var(--text); border: 2px solid var(--ink); border-radius: 3px; box-shadow: 3px 3px 0 var(--ink); cursor: pointer; }
-.path-card:last-child { margin-bottom: 0; }
 .path-card.solo { margin-bottom: 16px; background: var(--card); }
 .path-card:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
 .path-card b { display: block; font-family: var(--display); font-weight: 400; font-size: 16px; line-height: 1.2; }
 .path-card .grow .muted { display: block; margin-top: 2px; }
-.path-st { flex: none; font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--pc); }
-.path-how { margin: 14px 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+.path-st { display: block; margin-top: 3px; font-size: 12px; font-weight: 700; color: var(--pc); }
+.path-how { margin: 14px 0; padding-left: 18px; font-size: 15px; line-height: 1.5; }
 .path-how li { margin-bottom: 6px; }
 .path-how li::marker { color: var(--pc); }
-.path-task { font-family: var(--display); font-size: 17px; line-height: 1.25; padding: 12px; background: var(--card2); border: 2px solid var(--ink); border-radius: 3px; }
-.path-task small { display: block; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.path-rule { margin: 16px 0 0; padding: 10px 12px; background: var(--card2); border-left: 4px solid var(--pc); font-size: 14px; font-weight: 700; }
+.path-q { margin: 0 0 10px; line-height: 1.4; }
+textarea.path-task { min-height: 64px; font-weight: 700; }
 .path-mission { width: 100%; text-align: left; color: inherit; }
 .path-mission .m-name, .path-mission .m-meta { display: block; }
+.path-mission .m-meta { font-size: 12px; }
 .path-cells { display: grid; gap: 3px; margin-bottom: 14px; }
-.path-cells.n100 { grid-template-columns: repeat(20, 1fr); }
-.path-cells.n30 { grid-template-columns: repeat(10, 1fr); }
 .path-cells i { height: 11px; background: var(--line); }
 .path-cells i.on { background: var(--pc); }
-.link-btn { background: none; border: 0; padding: 6px 0; font-family: var(--mono); font-size: 11px; color: var(--muted); text-decoration: underline; cursor: pointer; }
+.path-more { margin-top: 12px; border-top: 1px dashed var(--line); }
+.path-more summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 15px; cursor: pointer; list-style: none; }
+.path-more summary::-webkit-details-marker { display: none; }
+.path-more summary::after { content: "＋"; color: var(--pc); font-size: 18px; }
+.path-more[open] summary::after { content: "−"; }
+.path-panel div.f, .path-panel label.f { display: block; font-family: inherit; font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--text); margin: 16px 0 6px; }
+.path-chips .chip { min-width: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
+.path-chips .path-svg { width: 24px; height: 24px; }
+.stepper { display: grid; grid-template-columns: 52px 1fr 52px; gap: 8px; }
+.stepper .btn { font-size: 20px; padding: 0; }
+.stepper .input { text-align: center; font-weight: 700; }
+.fix-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding-bottom: 8px; }
+.fix-days button { min-height: 48px; padding: 4px 0; background: var(--card2); color: var(--text); border: 2px solid var(--ink); border-radius: 3px; font-family: var(--mono); font-size: 14px; font-weight: 700; cursor: pointer; }
+.fix-days small { display: block; font-size: 11px; font-weight: 400; }
+.fix-days button.on { background: var(--pc); color: var(--ink); }
+.fix-days button.no { text-decoration: line-through; color: var(--muted); }
+.link-btn { display: block; width: 100%; min-height: 44px; margin-top: 8px; background: none; border: 0; font-size: 14px; color: var(--text); text-decoration: underline; cursor: pointer; }
+.modal:focus { outline: none; }
+:is(button, input, textarea, select, summary):focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .modal, .modal-bg, .toast { animation: none; } }

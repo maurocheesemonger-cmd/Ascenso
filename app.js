@@ -186,9 +186,9 @@ function defaultState() {
     lastProcessed: null,
     milestonesSeen: [],
     events: [],
-    stats: { habitsDone: 0, perfectDays: 0, reflections: 0, bossHits: 0, bossKills: 0, surprisesDone: 0, penaltiesDone: 0, focusSessions: 0, focusMinutes: 0, breathSessions: 0, meditSessions: 0, meditMinutes: 0, workouts: 0, booksDone: 0, journalEntries: 0, goalSteps: 0, goalsDone: 0, releases: 0, principlesApplied: 0, mentorAnswers: 0, pathShugyo: 0, pathHara: 0, pathSeiza: 0, pathShokunin: 0, pathGaman: 0, pathGambaru: 0 },
+    stats: { habitsDone: 0, perfectDays: 0, reflections: 0, bossHits: 0, bossKills: 0, surprisesDone: 0, penaltiesDone: 0, focusSessions: 0, focusMinutes: 0, breathSessions: 0, meditSessions: 0, meditMinutes: 0, workouts: 0, booksDone: 0, journalEntries: 0, goalSteps: 0, goalsDone: 0, releases: 0, principlesApplied: 0, mentorAnswers: 0, pathShugyo: 0, pathHara: 0, pathSeiza: 0, pathShokunin: 0, pathGaman: 0, pathGambaru: 0, pathOwn: 0 },
     achievements: {}, // id -> fecha
-    paths: { active: null, best: 0, log: [], gaman: null, shoku: null }, // senderos (senderos.js)
+    paths: newPaths(), // senderos (senderos.js)
     focus: null,      // temporizador en curso { mode, minutes, startAt, endAt, attr, habitId }
   };
 }
@@ -225,6 +225,7 @@ function migrate(st, backfill) {
   st.stats = { ...base, ...st.stats };
   st.achievements ||= {};
   st.goals ||= [];
+  migratePaths(st);
   return st;
 }
 function save() {
@@ -475,7 +476,7 @@ function rollChallenge(sp, exclude) {
   const tier = currentTier();
   const cats = S.settings.surpriseCats?.length ? S.settings.surpriseCats : Object.keys(CHALLENGE_CATS);
   const custom = (S.customChallenges || []).filter(c => cats.includes(c.c)).map(c => ({ ...c, tier }));
-  let pool = [...CHALLENGES.filter(c => cats.includes(c.c) && c.tier === tier), ...PATH_CHALLENGES.filter(c => cats.includes(c.c)), ...custom];
+  let pool = [...CHALLENGES.filter(c => cats.includes(c.c) && c.tier === tier), ...pathChallenges().filter(c => cats.includes(c.c)), ...custom];
   if (!pool.length) pool = CHALLENGES.filter(c => c.tier === tier);
   const filtered = pool.filter(c => c.t !== exclude);
   const m = pick(filtered.length ? filtered : pool);
@@ -663,7 +664,8 @@ function systemModal(title, html, variant = '') {
 function nextModal() { if (modalOpen) return; const fn = modalQueue.shift(); if (fn) fn(); }
 function openModal(html) {
   modalOpen = true;
-  document.getElementById('modal-root').innerHTML = `<div class="modal-bg" data-act="bg-close"><div class="modal">${html}</div></div>`;
+  document.getElementById('modal-root').innerHTML = `<div class="modal-bg" data-act="bg-close"><div class="modal" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`;
+  document.querySelector('#modal-root .modal').focus({ preventScroll: true }); // el lector de pantalla entra en la ventana
 }
 function closeModal() {
   document.getElementById('modal-root').innerHTML = '';
@@ -797,7 +799,7 @@ function openBoss(id) {
       <label class="f">${b.kind === 'gambaru' ? 'Registrar avance' : 'Registrar golpe'}</label>
       <textarea class="input" id="boss-ev" placeholder="${b.kind === 'gambaru' ? 'Qué has avanzado hoy...' : 'Una acción o prueba de hoy que contradice esta creencia...'}"></textarea>
       <button class="btn red block" style="margin-top:8px" data-act="hit-boss" data-id="${b.id}">⚔ Atacar</button>
-      ${b.kind === 'gambaru' ? `<button class="btn block" style="margin-top:10px" data-sd="gambaru-end" data-id="${b.id}">Lo he terminado</button>` : ''}`}
+      ${b.kind === 'gambaru' ? `<button class="btn block" style="margin-top:10px" data-sd="gambaru-end" data-id="${b.id}">Lo he terminado</button><button class="btn ghost block" style="margin-top:10px" data-sd="gambaru-edit" data-id="${b.id}">Personalizar</button>` : ''}`}
     ${ev ? `<label class="f">Historial</label>${ev}` : ''}
     <button class="btn ghost block sm" style="margin-top:14px" data-act="delete-boss" data-id="${b.id}">Eliminar jefe</button>
   </div>`);
@@ -1281,12 +1283,13 @@ const ACHIEVEMENTS = [
   { id: 'release30', icon: '≈', name: 'Mochila ligera', desc: 'Suelta 30 emociones.', xp: 150, goal: 30, m: s => s.stats.releases },
   { id: 'principle10', icon: '✧', name: 'Alumno aplicado', desc: 'Aplica 10 principios del mentor.', xp: 80, goal: 10, m: s => s.stats.principlesApplied },
   { id: 'journal10', icon: '✎', name: 'Diario de a bordo', desc: 'Escribe 10 entradas en el diario.', xp: 60, goal: 10, m: s => s.stats.journalEntries },
-  { id: 'seiza', icon: PATH_ICONS.seiza, name: 'Seiza', desc: 'Aguanta 5 minutos quieto y en silencio.', xp: 30, goal: 1, m: s => s.stats.pathSeiza },
+  { id: 'seiza', icon: PATH_ICONS.seiza, name: 'Seiza', desc: 'Completa el reto Seiza.', xp: 30, goal: 1, m: s => s.stats.pathSeiza },
   { id: 'shokunin', icon: PATH_ICONS.shokunin, name: 'Shokunin', desc: 'Haz una tarea aburrida con la máxima precisión.', xp: 30, goal: 1, m: s => s.stats.pathShokunin },
   { id: 'gaman', icon: PATH_ICONS.gaman, name: 'Gaman', desc: 'Pasa un día entero sin quejarte.', xp: 50, goal: 1, m: s => s.stats.pathGaman },
   { id: 'gambaru', icon: PATH_ICONS.gambaru, name: 'Gambaru', desc: 'Termina algo que dejaste a medias.', xp: 100, goal: 1, m: s => s.stats.pathGambaru },
-  { id: 'hara', icon: PATH_ICONS.hara, name: 'Hara Hachi Bu', desc: 'Para al 80 % durante 30 noches.', xp: 100, goal: 1, m: s => s.stats.pathHara },
-  { id: 'shugyo', icon: PATH_ICONS.shugyo, name: 'Shugyo', desc: 'Haz la misma tarea 100 días seguidos.', xp: 500, goal: 1, m: s => s.stats.pathShugyo },
+  { id: 'hara', icon: PATH_ICONS.hara, name: 'Hara Hachi Bu', desc: 'Completa el sendero Hara Hachi Bu.', xp: 100, goal: 1, m: s => s.stats.pathHara },
+  { id: 'shugyo', icon: PATH_ICONS.shugyo, name: 'Shugyo', desc: 'Completa el sendero Shugyo.', xp: 500, goal: 1, m: s => s.stats.pathShugyo },
+  { id: 'ownpath', icon: PATH_ICONS.own, name: 'Camino propio', desc: 'Completa un sendero o reto creado por ti.', xp: 100, goal: 1, m: s => s.stats.pathOwn },
   { id: 'lvl5', icon: 'G', name: `Rango ${RANKS[1].title}`, desc: 'Llega al nivel 5.', xp: 50, goal: 5, m: s => levelInfo(s.xp).lvl },
   { id: 'lvl10', icon: 'C', name: `Rango ${RANKS[2].title}`, desc: 'Llega al nivel 10.', xp: 100, goal: 10, m: s => levelInfo(s.xp).lvl },
   { id: 'day33', icon: '▲', name: 'Medio camino', desc: 'Llega al día 33 del programa.', xp: 150, goal: 33, m: () => programDay() },
@@ -1576,7 +1579,7 @@ const TOOLS = [
 ];
 function renderTools() {
   const tool = ui.tool || 'focus';
-  const live = { focus: S.focus && ['work', 'break', 'wait'].includes(S.focus.mode), medit: !!S.medit, workout: !!S.train?.active, paths: !!S.paths.active };
+  const live = { focus: S.focus && ['work', 'break', 'wait'].includes(S.focus.mode), medit: !!S.medit, workout: !!S.train?.active, paths: !!S.paths.active.length };
   const grid = `<div class="tools">${TOOLS.map(t => `<button class="tool ${tool === t.k ? 'on' : ''}" data-act="tool" data-t="${t.k}" style="--tc:${t.color}"><span class="ticon">${t.icon}</span><span>${t.name}</span>${live[t.k] ? '<i class="live"></i>' : ''}</button>`).join('')}</div>`;
   const body = { focus: focusSection, medit: meditSection, breath: breathSection, workout: trainSection, read: readSection, journal: journalSection, mentor: mentorSection, release: releaseSection, paths: pathsSection }[tool]();
   return `<div class="dayhead" style="font-size:34px">HERRAMIENTAS</div>${grid}${body}`;
@@ -2345,7 +2348,7 @@ function surpriseSettingsPanel() {
   const tier = currentTier();
   const custom = (S.customChallenges || []).map(c => `<div class="h-item"><div class="grow">${esc(c.t)}<div class="muted small">${CHALLENGE_CATS[c.c]}</div></div><button class="btn sm ghost" data-act="del-challenge" data-id="${c.id}">✕</button></div>`).join('');
   return `<div class="panel gold"><p class="sys-title">Retos sorpresa</p>
-    <p class="muted" style="margin-top:0">Un día al azar cada semana. Tu rango actual da retos de nivel <b>${TIERS[tier].name}</b> (+${TIERS[tier].xp} XP / −${TIERS[tier].fail} XP). Los senderos de un día (Seiza, Shokunin y Gaman) también pueden salir, con cualquier rango.</p>
+    <p class="muted" style="margin-top:0">Un día al azar cada semana. Tu rango actual da retos de nivel <b>${TIERS[tier].name}</b> (+${TIERS[tier].xp} XP / −${TIERS[tier].fail} XP). Tus retos de un día de Kit › Senderos también pueden salir; allí eliges cuáles.</p>
     <label class="f">Categorías</label>
     <div class="chips">${Object.entries(CHALLENGE_CATS).map(([k, n]) => `<button class="chip ${cats.includes(k) ? 'on' : ''}" data-act="cat-toggle" data-c="${k}">${n}</button>`).join('')}</div>
     <label class="f">Tus propios retos</label>
@@ -2457,7 +2460,7 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const act = el.dataset.act, id = el.dataset.id;
-  if (act === 'bg-close') { if (e.target === el && !el.querySelector('.sys-banner')) closeModal(); return; }
+  if (act === 'bg-close') { if (e.target === el && !el.querySelector('.sys-banner, .keep-open')) closeModal(); return; }
   switch (act) {
     case 'close-modal': closeModal(); break;
     case 'pomo-preset': ui.pomo = el.dataset.k; render(); break;
@@ -2517,7 +2520,7 @@ document.addEventListener('click', e => {
     case 'range': ui.range = el.dataset.r; render(); break;
     case 'why-class': whyClassModal(); break;
     case 'penalty': completePenalty(); break;
-    case 'surprise': { const sp = todaysSurprise(); if (sp?.path && !sp.done) openPathById(sp.path); else completeSurprise(); break; }
+    case 'surprise': { const sp = todaysSurprise(); if (sp?.path && !sp.done && dayDef(sp.path)) openPathById(sp.path); else completeSurprise(); break; }
     case 'reroll': confirmModal('Cambiar reto', `Cambiar el reto de hoy por otro cuesta ${REROLL_COST} XP. Solo se puede una vez por semana.`, rerollSurprise, 'Cambiar'); break;
     case 'cat-toggle': {
       const all = Object.keys(CHALLENGE_CATS);
@@ -2606,7 +2609,7 @@ document.addEventListener('change', e => {
 let lastDay = today();
 function refreshIfNewDay() {
   if (today() !== lastDay) { lastDay = today(); autoSnapshot(); processDays(); render(); }
-  else if (closeIsDue() || pathsDue() || phaseChanged()) { processDays(); render(); }
+  else if (closeIsDue() || phaseChanged()) { processDays(); render(); }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshIfNewDay(); });
 setInterval(() => {

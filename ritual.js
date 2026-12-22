@@ -191,8 +191,7 @@ function openDay(d) {
   const sp = Object.values(S.surprises).find(s => s.date === d && s.text);
   const extra = [
     sp ? `<div class="rp-row"><span>⚡</span><span class="grow">${esc(sp.text)}</span><span class="muted small">${sp.done ? 'hecha' : sp.resolved ? 'fallida' : 'pendiente'}</span></div>` : '',
-    L.path ? `<div class="rp-row"><span>▲</span><span class="grow">${esc(L.path)}</span></div>` : '',
-    ...S.paths.log.filter(x => x.date === d && PATHS[x.id].kind === 'day' && sp?.path !== x.id).map(x => `<div class="rp-row"><span>✓</span><span class="grow">${PATHS[x.id].name}: ${esc(x.text)}</span></div>`),
+    ...pathsOfDay(d, sp?.path).map(x => `<div class="rp-row"><span>▲</span><span class="grow">${esc(x)}</span></div>`),
     L.penalty ? `<div class="rp-row"><span>⛓</span><span class="grow">${esc(L.penalty.text)}</span><span class="muted small">${L.penalty.done ? 'cumplido' : 'sin cumplir'}</span></div>` : '',
     ...(S.train?.logs || []).filter(l => l.date === d).map(l => `<div class="rp-row"><span>⚔</span><span class="grow">Entreno ${esc(l.session)}</span><span class="muted small">${l.minutes} min</span></div>`),
     ...TIME_SOURCES.filter(s => s.k !== 'workoutMin' && L[s.k]).map(s => `<div class="rp-row"><span>◷</span><span class="grow">${s.name}</span><span class="muted small">${Math.round(L[s.k])} min</span></div>`),
@@ -284,7 +283,7 @@ document.addEventListener('click', e => {
   const id = el.dataset.id;
   switch (el.dataset.rt) {
     case 'yd-habit': { const p = yesterdayPending(); if (!p) { processDays(); render(); break; } toggleHabit(id, p.y); afterYesterdayMark(); break; }
-    case 'yd-surprise': { const p = yesterdayPending(); if (p?.surprise?.path === 'gaman') { openGaman(p.y); break; } if (p?.surprise) completeSurprise(p.surprise); afterYesterdayMark(); break; }
+    case 'yd-surprise': { const p = yesterdayPending(); if (dayDef(p?.surprise?.path)?.allday) { openDayPath(p.surprise.path, p.y); break; } if (p?.surprise) completeSurprise(p.surprise); afterYesterdayMark(); break; }
     case 'yd-penalty': { const p = yesterdayPending(); if (p?.penalty) completePenalty(p.y); afterYesterdayMark(); break; }
     case 'yd-close': closeYesterday(); break;
     case 'report': openReport(el.dataset.w); break;
