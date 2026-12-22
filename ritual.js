@@ -154,7 +154,7 @@ function openReport(ws = lastReportWeek()) {
   if (ws === lastReportWeek() && S.reportSeen !== ws) { S.reportSeen = ws; save(); render(); }
   const delta = R.prev ? pct100(R.all.pct) - pct100(R.prev.pct) : null;
   const older = addDays(ws, -7), newer = addDays(ws, 7);
-  const bars = R.bars.map(b => `<div class="rp-bar"><i style="height:${b.req ? Math.max(4, pct100(b.pct)) : 0}%" class="${b.req && b.pct === 1 ? 'full' : ''}"></i><small>${WEEKDAYS[parseDate(b.d).getDay()]}</small></div>`).join('');
+  const bars = R.bars.map(b => `<div class="rp-bar"><i style="height:calc((100% - 18px) * ${b.req ? Math.max(.04, b.pct) : 0})" class="${b.req && b.pct === 1 ? 'full' : ''}"></i><small>${WEEKDAYS[parseDate(b.d).getDay()]}</small></div>`).join('');
   const rows = R.rows.map(({ h, r }) => `<div class="rp-row"><span class="grow">${esc(h.name)}</span><span class="muted small">${r.got}/${r.need}</span><b style="color:${r.pct >= .8 ? 'var(--moss)' : r.pct >= .5 ? 'var(--amber)' : 'var(--bad)'}">${pct100(r.pct)}%</b></div>`).join('');
   const time = R.minutes >= 60 ? `${Math.floor(R.minutes / 60)}h ${Math.round(R.minutes % 60)}m` : `${Math.round(R.minutes)}m`;
   const advice = weekAdvice(R).map(a => `<div class="rp-tip"><span>▸</span><div class="grow">${a.text}${a.habit ? `<br><button class="btn sm" style="margin-top:8px" data-rt="rp-edit" data-id="${a.habit}">Ajustar misión</button>` : ''}</div></div>`).join('');
