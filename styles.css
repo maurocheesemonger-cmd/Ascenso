@@ -653,3 +653,38 @@ html.winter .winter-panel {
     radial-gradient(ellipse 60% 50% at 10% 0%, rgba(168,160,240,.16), transparent 70%),
     var(--card);
 }
+
+/* ---------- Ritual: ayer, informe, días y temporadas ---------- */
+.topline { flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.topline .dayhead { margin: 0; }
+.topline .dayhead.long { font-size: 32px; }
+.mission-card .m-name { padding-right: 74px; }
+.mission-card .streak { margin: 0 2px 0 0; }
+.panel.yd { border-left: 6px solid var(--orange); }
+.yd-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 10px; margin-bottom: 6px; text-align: left; background: var(--card2); border: 2px solid var(--ink); border-radius: 3px; cursor: pointer; }
+.yd-row:active { transform: translate(2px, 2px); }
+.yd-row .check { width: 26px; height: 26px; }
+.notice { position: relative; }
+.notice .goal-banner { padding-right: 52px; }
+.notice-x { position: absolute; right: 0; top: 0; width: 44px; height: calc(100% - 16px); background: none; border: 0; color: var(--muted); font-size: 15px; cursor: pointer; }
+button.cell { border: 0; padding: 0; cursor: pointer; }
+button.cell:disabled { cursor: default; }
+.rp-nav { margin-bottom: 12px; }
+.rp-nav .btn { min-width: 44px; min-height: 38px; font-size: 16px; }
+.rp-head { gap: 14px; margin-bottom: 14px; }
+.rp-chart { display: flex; gap: 6px; height: 92px; }
+.rp-bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+.rp-bar i { width: 100%; background: var(--orange); border: 2px solid var(--ink); }
+.rp-bar i.full { background: var(--moss); }
+.rp-bar small { font-family: var(--mono); font-size: 11px; color: var(--muted); height: 18px; flex: none; line-height: 18px; }
+.rp-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0 4px; text-align: center; }
+.rp-facts b { display: block; font-family: var(--display); font-size: 18px; }
+.rp-facts span { font-size: 11px; color: var(--muted); }
+.rp-tip { display: flex; gap: 8px; padding: 10px; margin-bottom: 6px; background: var(--card2); border: 2px solid var(--ink); border-radius: 3px; font-size: 14px; line-height: 1.4; }
+.rp-tip > span { color: var(--amber); }
+.rp-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+.rp-row b { font-variant-numeric: tabular-nums; }
+.refl { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px dashed var(--line); padding: 10px 0; font-size: 14px; line-height: 1.4; cursor: pointer; }
+.refl small { display: block; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.refl + .btn { margin-top: 12px; }
+html.winter .panel.yd { border-left-color: var(--amber); }

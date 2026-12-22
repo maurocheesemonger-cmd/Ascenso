@@ -179,6 +179,7 @@ function defaultState() {
     streak: 0,
     bestStreak: 0,
     habits: [],
+    goals: [],
     log: {},        // fecha -> { done: {habitId: true}, penalty, reflection, summary }
     surprises: {},  // lunes de la semana -> { date, text, attr, done, resolved }
     bosses: [],
@@ -194,7 +195,15 @@ function load() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) return fromData(JSON.parse(raw));
-  } catch (e) { console.warn('No se pudo leer el estado', e); }
+  } catch (e) {
+    console.warn('No se pudo leer el estado', e);
+    // Se aparta lo ilegible antes de que save() lo pise y se intenta la última copia automática.
+    try {
+      localStorage.setItem(BROKEN_KEY, localStorage.getItem(STORE_KEY));
+      const a = readAuto();
+      if (a) { const st = fromData(JSON.parse(a.raw)); setTimeout(() => toast('Datos dañados: he recuperado la última copia automática', true), 500); return st; }
+    } catch (e2) { console.warn('Tampoco se pudo recuperar la copia', e2); }
+  }
   return defaultState();
 }
 /** Completa campos nuevos en copias antiguas (contadores calculados desde el historial). */
@@ -219,7 +228,8 @@ function migrate(st, backfill) {
 }
 function save() {
   if (S.startDate) checkAchievements();
-  localStorage.setItem(STORE_KEY, JSON.stringify(S));
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); }
+  catch (e) { console.warn(e); toast('No se ha podido guardar: el iPhone no deja más espacio. Exporta una copia.', true); }
   updateBadge();
 }
 
@@ -378,7 +388,9 @@ function processDays() {
   const yesterday = addDays(t, -1);
   let d = S.lastProcessed ? addDays(S.lastProcessed, 1) : S.startDate;
   let missedRecently = false;
-  while (d <= yesterday) {
+  // Si ayer quedó algo sin marcar, se deja abierto hasta las 12:00 para poder marcarlo.
+  const limit = yesterdayPending() ? addDays(yesterday, -1) : yesterday;
+  while (d <= limit) {
     const hs = requiredHabits(d);
     const L = dayLog(d);
     const doneCount = hs.filter(h => L.done[h.id]).length;
@@ -429,9 +441,7 @@ function processDays() {
     }
     d = addDays(d, 1);
   }
-  if (S.lastProcessed !== yesterday && yesterday >= addDays(S.startDate, -1)) {
-    S.lastProcessed = yesterday;
-  }
+  if (limit >= addDays(S.startDate, -1) && !(S.lastProcessed >= limit)) S.lastProcessed = limit;
   // Misión de castigo para hoy
   if (missedRecently && S.settings.hardMode) {
     const L = dayLog(t);
@@ -504,9 +514,8 @@ function checkMilestones() {
 }
 
 /* ======================= Acciones ======================= */
-/** Marca o desmarca una misión de hoy como completada (XP, atributos y aviso de día perfecto). */
-function setHabitDone(h, done) {
-  const t = today();
+/** Marca o desmarca una misión del día t (hoy, o ayer si sigue abierto): XP, atributos y aviso de día perfecto. */
+function setHabitDone(h, done, t = today()) {
   const L = dayLog(t);
   const d = DIFFS[h.diff];
   if (!done && L.done[h.id]) {
@@ -523,19 +532,20 @@ function setHabitDone(h, done) {
       L.allDoneAnnounced = true;
       S.stats.perfectDays++;
       addEvent('Misiones diarias completadas', 'up');
+      if (t !== today()) return;
       setTimeout(() => systemModal('MISIÓN DIARIA COMPLETADA', `<div class="big">✓</div><p>Has completado todas las misiones de hoy.</p><p class="muted">Racha actual: ${S.streak} días + hoy</p>`), 250);
     }
   }
 }
-function toggleHabit(id) {
+function toggleHabit(id, t = today()) {
   const h = S.habits.find(x => x.id === id);
   if (!h) return;
-  const L = dayLog(today());
+  const L = dayLog(t);
   if (h.target) {
     L.prog ||= {};
     L.prog[id] = L.done[id] ? 0 : h.target;
   }
-  setHabitDone(h, !L.done[id]);
+  setHabitDone(h, !L.done[id], t);
   save(); render();
 }
 /** Suma progreso a una misión medible (páginas, minutos...). */
@@ -560,8 +570,8 @@ function unskipHabit(id) {
   if (L.skipped) delete L.skipped[id];
   save(); render();
 }
-function completePenalty() {
-  const L = dayLog(today());
+function completePenalty(t = today()) {
+  const L = dayLog(t);
   if (!L.penalty || L.penalty.done) return;
   L.penalty.done = true;
   S.stats.penaltiesDone++;
@@ -569,8 +579,7 @@ function completePenalty() {
   addEvent('Penalización cumplida', 'up');
   save(); render();
 }
-function completeSurprise() {
-  const s = todaysSurprise();
+function completeSurprise(s = todaysSurprise()) {
   if (!s || s.done) return;
   s.done = true; s.resolved = true;
   S.stats.surprisesDone++;
@@ -667,7 +676,9 @@ function render() {
   bar.classList.remove('hidden');
   applyTheme();
   bar.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.tab === ui.tab));
+  const drafts = takeDrafts();
   app.innerHTML = { missions: renderMissions, goals: renderGoals, bosses: renderBosses, focus: renderTools, progress: renderProgress, system: renderSystem }[ui.tab]();
+  putDrafts(drafts);
 }
 
 function statusPanel() {
@@ -678,9 +689,9 @@ function statusPanel() {
   const bar = Array.from({ length: segs }, (_, i) => `<i class="${i < filled ? 'on' : ''}"></i>`).join('');
   const mini = Object.entries(ATTRS).map(([k, a]) => `<div class="mini"><span>${a.name.slice(0, 3)}</span><b>${S.attrs[k] || 0}</b></div>`).join('');
   return `<div class="topline">
-      <div class="pills"><span class="pill fire">🔥 ${S.streak}</span><span class="pill">✦ ${S.xp}</span>${S.settings.hardMode ? '<span class="pill hard">MODO DURO</span>' : ''}</div>
+      <div class="dayhead ${pd > PROGRAM_DAYS ? 'long' : ''}">${pd <= PROGRAM_DAYS ? `DÍA ${pd}<small>/${PROGRAM_DAYS}</small>` : 'DESPERTADO'}</div>
+      <div class="pills"><span class="pill fire">🔥 ${S.streak}</span><span class="pill">✦ ${S.xp}</span>${S.settings.hardMode ? '<span class="pill hard">DURO</span>' : ''}</div>
     </div>
-    <div class="dayhead">${pd <= PROGRAM_DAYS ? `DÍA ${pd}<small>/${PROGRAM_DAYS}</small>` : 'DESPERTADO'}</div>
     <div class="panel hero">
       <div class="hero-grid"><div class="hero-info">
         <h1>${esc(S.profile.name || 'Cazador')}</h1>
@@ -700,8 +711,8 @@ function renderMissions() {
   const sp = todaysSurprise();
   const prompt = REFLECTION_PROMPTS[diffDays('2026-01-01', t) % REFLECTION_PROMPTS.length];
   let html = statusPanel();
-  html += mainGoalBanner();
-  html += trainTodayPanel();
+  html += yesterdayPanel();
+  html += noticeBanner();
 
   if (L.penalty) {
     html += `<div class="panel danger"><p class="sys-title">Misión de castigo</p>
@@ -723,6 +734,8 @@ function renderMissions() {
   }
 
   html += missionsPanel(t, L);
+  html += trainTodayPanel();
+  html += mainGoalBanner();
 
   html += `<div class="panel purple"><p class="sys-title">Reflexión diaria</p>
     <p style="margin:0 0 8px">${esc(prompt)}</p>
@@ -811,7 +824,7 @@ function renderProgress() {
       cls = 'today ' + (hs.length && n === hs.length ? 'c3' : n ? 'c1' : '');
     }
     if (MILESTONES.some(m => m.day === i + 1)) cls += ' ms';
-    cells += `<div class="cell ${cls}">${i + 1}</div>`;
+    cells += `<button class="cell ${cls}" data-rt="day" data-d="${d}" ${d > t ? 'disabled' : ''}>${i + 1}</button>`;
   }
   const maxA = Math.max(10, ...Object.values(S.attrs));
   const attrs = Object.entries(ATTRS).map(([k, a]) => `<div class="attr"><div class="row between"><span>${a.icon} ${a.name}</span><b>${S.attrs[k] || 0}</b></div><div class="bar"><i style="width:${(S.attrs[k] || 0) / maxA * 100}%"></i></div></div>`).join('');
@@ -819,15 +832,18 @@ function renderProgress() {
   const ev = S.events.slice(0, 25).map(e => `<div class="log-item" style="color:${e.kind === 'down' ? 'var(--bad)' : e.kind === 'up' ? 'var(--good)' : 'inherit'}">${esc(e.text)} <span class="muted">· ${fmtDate(e.date)}</span></div>`).join('') || '<p class="muted">Sin eventos aún.</p>';
   const defeated = S.bosses.filter(b => b.defeatedAt).length;
   return `${statusPanel()}
+    ${reportPanel()}
     ${classPanel()}
     ${analyticsPanels()}
     <div class="panel"><p class="sys-title">El Despertar · 66 días</p>
       <div class="grid66">${cells}</div>
-      <p class="muted small" style="margin:10px 0 0">Empezaste el ${fmtDate(S.startDate)} · Mejor racha: ${S.bestStreak} días · Jefes derrotados: ${defeated}</p></div>
+      <p class="muted small" style="margin:10px 0 0">Toca un día para ver qué hiciste. Empezaste el ${fmtDate(S.startDate)} · Mejor racha: ${S.bestStreak} días · Jefes derrotados: ${defeated}</p></div>
+    ${reflectionsPanel()}
     <div class="panel"><p class="sys-title">Atributos</p>${attrs}</div>
     ${emblemsPanel()}
     ${surpriseHistoryPanel()}
     <div class="panel gold"><p class="sys-title">Hitos</p>${ms}</div>
+    ${seasonsPanel()}
     <div class="panel"><p class="sys-title">Registro del sistema</p>${ev}</div>`;
 }
 
@@ -862,13 +878,11 @@ function renderSystem() {
       <div class="row between"><span class="grow muted">Si no completas tus misiones pierdes el XP que valían y recibes una misión de castigo.</span>
       <label class="switch"><input type="checkbox" id="hardmode" ${S.settings.hardMode ? 'checked' : ''}><span></span></label></div></div>
     ${outsidePanel()}
-    <div class="panel"><p class="sys-title">Copia de seguridad</p>
-      <p class="muted" style="margin-top:0">Tus datos solo están en este iPhone. Exporta una copia de vez en cuando.</p>
-      <div class="row"><button class="btn grow" data-act="export">Exportar</button><button class="btn ghost grow" data-act="import">Importar</button></div>
-      <input type="file" id="import-file" accept="application/json,.json" class="hidden"></div>
+    ${backupPanel()}
+    ${seasonPanel()}
     <div class="panel"><p class="sys-title">Zona peligrosa</p>
       <button class="btn red block" data-act="reset">Borrar todo y empezar de cero</button>
-      <p class="muted small" style="margin-bottom:0">Ascenso v3 · Día ${programDay()} del programa</p></div>`;
+      <p class="muted small" style="margin-bottom:0">Ascenso v4 · Día ${programDay()} del programa</p></div>`;
 }
 
 const UNITS = ['páginas', 'min', 'km', 'pasos', 'vasos', 'reps', 'veces'];
@@ -1766,6 +1780,7 @@ function saveJournal() {
   const q = ui.jq && !L.mentorAnswered ? mentorPrompt() : null;
   (S.journal ||= []).unshift({ id: uid(), date: today(), ts: Date.now(), text, mood: ui.mood || null, ...(q ? { q } : {}) });
   ui.mood = null; ui.jq = false;
+  document.getElementById('j-text').value = '';
   S.stats.journalEntries++;
   if (!L.journalXP) { L.journalXP = true; gainXP(10, 'espiritu', 1); } else toast('Entrada guardada');
   if (q) {
@@ -2141,9 +2156,8 @@ function missionCard(h, L, tab) {
     <div class="mission" data-act="habit" data-id="${h.id}">
       <div class="check">✓</div>
       <div class="grow">
-        ${st.n ? `<span class="streak">🔥 ${st.n}${st.unit}</span>` : ''}
         <div class="m-name">${esc(h.name)}</div>
-        ${goalTag(h)}<div class="m-meta">${ATTRS[h.attr].icon} ${ATTRS[h.attr].name} · ${d.name} · ${freqLabel(h)}${h.perWeek ? ` · ${wk}/${h.perWeek} esta semana` : ''}${h.target ? ` · ${prog}/${h.target} ${esc(h.unit)}` : ''}</div>
+        ${goalTag(h)}<div class="m-meta">${st.n ? `<span class="streak">🔥 ${st.n}${st.unit}</span> ` : ''}${ATTRS[h.attr].icon} ${ATTRS[h.attr].name} · ${d.name} · ${freqLabel(h)}${h.perWeek ? ` · ${wk}/${h.perWeek} esta semana` : ''}${h.target ? ` · ${prog}/${h.target} ${esc(h.unit)}` : ''}</div>
       </div>
       <div class="xp-chip">+${d.xp}</div>
     </div>
@@ -2264,12 +2278,14 @@ async function exportData() {
   const name = `ascenso-backup-${today()}.json`;
   const file = new File([blob], name, { type: 'application/json' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Copia de Ascenso' }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ files: [file], title: 'Copia de Ascenso' }); backupDone(); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  backupDone();
 }
+function backupDone() { S.lastBackup = today(); save(); render(); toast('Copia guardada'); }
 function importData(file) {
   const r = new FileReader();
   r.onload = () => {
@@ -2277,7 +2293,9 @@ function importData(file) {
       const data = JSON.parse(r.result);
       if (!data || !data.startDate || !Array.isArray(data.habits)) throw new Error('formato');
       confirmModal('Importar copia', 'Esto reemplazará todos tus datos actuales por los de la copia.', () => {
-        S = fromData(data); save(); processDays(); render(); toast('Copia restaurada');
+        const st = fromData(data);
+        autoSnapshot(true);
+        S = st; save(); processDays(); initTrain(); render(); toast('Copia restaurada');
       }, 'Importar');
     } catch { toast('El archivo no es una copia válida', true); }
   };
@@ -2395,7 +2413,7 @@ document.addEventListener('click', e => {
     case 'wallpaper': wallpaperModal(); break;
     case 'wp-share': shareWallpaper(); break;
     case 'import': document.getElementById('import-file').click(); break;
-    case 'reset': confirmModal('Borrar todo', 'Se eliminarán todos tus datos, hábitos, jefes y progreso. No se puede deshacer.', () => { localStorage.removeItem(STORE_KEY); S = defaultState(); ui.ob = null; render(); }, 'Borrar'); break;
+    case 'reset': confirmModal('Borrar todo', 'Se eliminarán todos tus datos, hábitos, jefes y progreso. No se puede deshacer.', () => { [STORE_KEY, AUTO_KEY, BROKEN_KEY].forEach(k => localStorage.removeItem(k)); S = defaultState(); ui.ob = null; render(); }, 'Borrar'); break;
     case 'ob-next': {
       obCapture();
       const o = ui.ob;
@@ -2429,7 +2447,8 @@ document.addEventListener('change', e => {
 // Al volver a la app (o cambiar de día) se recalcula todo.
 let lastDay = today();
 function refreshIfNewDay() {
-  if (today() !== lastDay) { lastDay = today(); processDays(); render(); }
+  if (today() !== lastDay) { lastDay = today(); autoSnapshot(); processDays(); render(); }
+  else if (closeIsDue()) { processDays(); render(); }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshIfNewDay(); });
 setInterval(() => {
@@ -2441,6 +2460,7 @@ setInterval(() => {
 }, 1000);
 
 /* ======================= Inicio ======================= */
+autoSnapshot();
 processDays();
 initTrain();
 tickFocus();
