@@ -256,7 +256,7 @@ function seasonPanel() {
 
 /* ======================= Borradores ======================= */
 // Al repintar la pantalla, lo que se estaba escribiendo en estos campos se conserva.
-const DRAFT_IDS = ['reflection', 'j-text', 'p-name', 'p-goal'];
+const DRAFT_IDS = ['reflection', 'j-text', 'p-name', 'p-goal', 'b-title', 'b-author', 'b-total'];
 function takeDrafts() {
   const out = [];
   for (const id of DRAFT_IDS) {
@@ -271,7 +271,7 @@ function putDrafts(drafts) {
     const el = document.getElementById(d.id);
     if (!el) continue;
     el.value = d.value;
-    if (d.focus) { el.focus({ preventScroll: true }); el.setSelectionRange(d.from, d.to); }
+    if (d.focus) { el.focus({ preventScroll: true }); if (d.from !== null) el.setSelectionRange(d.from, d.to); }
   }
 }
 

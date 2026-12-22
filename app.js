@@ -1702,35 +1702,114 @@ function finishWorkout() {
 }
 
 // --- Lectura
+// S.books: el libro actual (sin finishedAt) y los terminados. S.readList: los próximos, en orden de prioridad.
+const currentBook = () => (S.books || []).find(b => !b.finishedAt) || null;
+const sameTitle = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 function readSection() {
-  const books = S.books || [];
-  const cur = books.find(b => !b.finishedAt);
+  const cur = currentBook();
+  const list = S.readList || [];
   const L = S.log[today()] || {};
-  const done = books.filter(b => b.finishedAt).map(b => `<div class="log-item">📖 ${esc(b.title)} <span class="muted">· ${b.total} págs · terminado ${fmtDate(b.finishedAt)}</span></div>`).join('');
-  const add = `<label class="f">${cur ? 'Siguiente libro' : 'Libro actual'}</label>
-    <input class="input" id="b-title" placeholder="Título"><div class="row" style="margin-top:6px"><input class="input grow" id="b-author" placeholder="Autor (opcional)"><input class="input" id="b-total" type="number" inputmode="numeric" placeholder="Págs." style="width:30%"></div>
-    <button class="btn ghost block" style="margin-top:8px" data-act="book-add">＋ Añadir libro</button>`;
-  if (!cur) return `<div class="panel"><p class="sys-title">Lectura</p><p class="muted" style="margin-top:0">Lleva tu libro actual y las páginas que lees cada día. Suma a tu misión de leer.</p>${add}</div>${done ? `<div class="panel gold"><p class="sys-title">Terminados</p>${done}</div>` : ''}`;
-  const pct = cur.total ? Math.min(100, cur.page / cur.total * 100) : 0;
-  return `<div class="panel" style="border-left:6px solid var(--amber)"><p class="sys-title">Leyendo</p>
+  const done = (S.books || []).filter(b => b.finishedAt).map(b => `<div class="log-item">📖 ${esc(b.title)} <span class="muted">· ${b.total} págs · terminado ${fmtDate(b.finishedAt)}</span></div>`).join('');
+  let now;
+  if (cur) {
+    const pct = cur.total ? Math.min(100, cur.page / cur.total * 100) : 0;
+    now = `<div class="panel" style="border-left:6px solid var(--amber)"><p class="sys-title">Leyendo</p>
       <div class="book-title">${esc(cur.title)}</div>${cur.author ? `<div class="muted">${esc(cur.author)}</div>` : ''}
       <div class="hbar" style="margin-top:12px"><i style="width:${pct}%;background:var(--amber)"></i></div>
       <div class="row between muted small"><span>Página ${cur.page}${cur.total ? ` de ${cur.total}` : ''}</span><span>${Math.round(pct)}%</span></div>
       <label class="f">Páginas leídas ahora</label>
       <div class="row"><input class="input grow" id="b-pages" type="number" inputmode="numeric" placeholder="Ej: 12"><button class="btn" data-act="book-read">Registrar</button></div>
       <p class="muted small">Hoy: ${L.readPages || 0} páginas · 1 XP por página (máx. 60 al día) · Se suma a tu misión de leer.</p>
-      <button class="btn ghost block sm" data-act="book-finish">✓ He terminado el libro</button></div>
-    ${done ? `<div class="panel gold"><p class="sys-title">Terminados</p>${done}</div>` : ''}`;
+      <button class="btn ghost block sm" data-act="book-finish">✓ He terminado el libro</button></div>`;
+  } else {
+    now = `<div class="panel" style="border-left:6px solid var(--amber)"><p class="sys-title">Lectura</p>
+      <p class="muted" style="margin:0">Lleva tu libro actual y las páginas que lees cada día. Suma a tu misión de leer.</p>
+      ${list.length ? `<button class="btn block" style="margin-top:12px" data-act="rl-start" data-id="${list[0].id}"><span class="rl-cut">▸ Empezar ${esc(list[0].title)}</span></button>` : ''}</div>`;
+  }
+  return now + readListPanel(list, cur) + (done ? `<div class="panel gold"><p class="sys-title">Terminados</p>${done}</div>` : '');
+}
+function readListPanel(list, cur) {
+  const rows = list.map((b, i) => {
+    const meta = [b.author && esc(b.author), b.total && `${b.total} págs`, b.page && `vas por la ${b.page}`].filter(Boolean).join(' · ');
+    return `<div class="rl-row ${i ? '' : 'first'}"><span class="rl-n">${i + 1}</span>
+      <button class="rl-main" data-act="rl-edit" data-id="${b.id}" aria-label="Editar ${esc(b.title)}"><b>${esc(b.title)}</b>${meta ? `<small>${meta}</small>` : ''}</button>
+      <button class="rl-mv" data-act="rl-move" data-id="${b.id}" data-d="-1" aria-label="Subir ${esc(b.title)}" ${i ? '' : 'disabled'}>▲</button>
+      <button class="rl-mv" data-act="rl-move" data-id="${b.id}" data-d="1" aria-label="Bajar ${esc(b.title)}" ${i < list.length - 1 ? '' : 'disabled'}>▼</button>
+      <button class="btn sm" data-act="rl-start" data-id="${b.id}">Leer</button></div>`;
+  }).join('');
+  return `<div class="panel"><div class="row between"><p class="sys-title">Próximas lecturas</p>${list.length ? `<span class="muted small">${list.length} en cola</span>` : ''}</div>
+    ${rows || '<p class="muted small" style="margin:0">Apunta aquí los libros que quieres leer. El primero de la lista es el siguiente.</p>'}
+    ${rows ? '<p class="muted small" style="margin-bottom:0">Ordena con ▲▼. Toca un título para editarlo o quitarlo.</p>' : ''}
+    <label class="f">Añadir libro</label>
+    <input class="input" id="b-title" maxlength="120" placeholder="Título"><div class="row" style="margin-top:6px"><input class="input grow" id="b-author" maxlength="80" placeholder="Autor (opcional)"><input class="input" id="b-total" type="number" inputmode="numeric" placeholder="Págs." style="width:30%"></div>
+    <div class="row" style="margin-top:8px"><button class="btn ghost grow" data-act="rl-add">＋ A la lista</button>${cur ? '' : '<button class="btn grow" data-act="book-add">▸ Leer ya</button>'}</div></div>`;
+}
+/** Lee los campos de un libro (prefijo b- en la sección, rl- en la ventana de edición). */
+function bookFields(prefix) {
+  const v = k => document.getElementById(`${prefix}-${k}`).value.trim();
+  if (!v('title')) { toast('Escribe el título', true); return null; }
+  return { title: v('title'), author: v('author'), total: Math.max(0, Math.round(+v('total') || 0)) };
+}
+function newBookFromForm() {
+  const f = bookFields('b');
+  if (!f) return null;
+  if ([currentBook(), ...(S.readList || [])].some(b => b && sameTitle(b.title, f.title))) { toast('Ese libro ya lo tienes', true); return null; }
+  ['title', 'author', 'total'].forEach(k => { document.getElementById(`b-${k}`).value = ''; });
+  return { id: uid(), ...f, page: 0 };
 }
 function addBook() {
-  const title = document.getElementById('b-title').value.trim();
-  if (!title) { toast('Escribe el título', true); return; }
-  (S.books ||= []).push({ id: uid(), title, author: document.getElementById('b-author').value.trim(), total: Math.round(+document.getElementById('b-total').value || 0), page: 0, startedAt: today(), finishedAt: null });
+  const b = !currentBook() && newBookFromForm();
+  if (!b) return;
+  (S.books ||= []).push({ ...b, startedAt: today(), finishedAt: null });
   save(); render();
+}
+function addToReadList() {
+  const b = newBookFromForm();
+  if (!b) return;
+  (S.readList ||= []).push(b);
+  save(); render(); toast('Añadido a la lista');
+}
+function moveInReadList(id, d) {
+  const l = S.readList || [], i = l.findIndex(b => b.id === id), j = i + d;
+  if (i < 0 || j < 0 || j >= l.length) return;
+  [l[i], l[j]] = [l[j], l[i]];
+  save(); render();
+}
+/** Pasa un libro de la lista a lectura. Si había otro a medias, vuelve al principio de la lista con su página. */
+function startFromReadList(id) {
+  const next = (S.readList || []).find(b => b.id === id);
+  if (!next) return;
+  const go = () => {
+    const cur = currentBook();
+    S.readList = S.readList.filter(b => b.id !== id);
+    if (cur) { S.books = S.books.filter(b => b !== cur); S.readList.unshift(cur); }
+    (S.books ||= []).push({ ...next, startedAt: next.startedAt || today(), finishedAt: null });
+    addEvent(`Empiezas a leer: ${next.title}`);
+    save(); render(); window.scrollTo(0, 0); toast('Libro en lectura');
+  };
+  const cur = currentBook();
+  if (!cur) { go(); return; }
+  confirmModal('Cambiar de libro', `Empiezas <b>${esc(next.title)}</b>. <b>${esc(cur.title)}</b> vuelve al principio de la lista y conserva tu página (${cur.page}).`, go, 'Cambiar');
+}
+function readListModal(id) {
+  const b = (S.readList || []).find(x => x.id === id);
+  if (!b) return;
+  openModal(`<div class="panel"><p class="sys-title">Editar libro</p>
+    <label class="f">Título</label><input class="input" id="rl-title" maxlength="120" value="${esc(b.title)}">
+    <label class="f">Autor</label><input class="input" id="rl-author" maxlength="80" value="${esc(b.author)}" placeholder="Opcional">
+    <label class="f">Páginas</label><input class="input" id="rl-total" type="number" inputmode="numeric" value="${b.total || ''}" placeholder="Opcional">
+    <div class="row" style="margin-top:16px"><button class="btn red sm" data-act="rl-del" data-id="${b.id}">Quitar</button><span class="grow"></span>
+    <button class="btn ghost sm" data-act="close-modal">Cancelar</button><button class="btn sm" data-act="rl-save" data-id="${b.id}">Guardar</button></div></div>`);
+}
+function saveReadList(id) {
+  const b = (S.readList || []).find(x => x.id === id), f = b && bookFields('rl');
+  if (!f) return;
+  Object.assign(b, f);
+  save(); closeModal(); render();
 }
 function readPages() {
   const n = Math.round(+document.getElementById('b-pages').value || 0);
-  const cur = (S.books || []).find(b => !b.finishedAt);
+  const cur = currentBook();
   if (!cur || n <= 0) { toast('Pon cuántas páginas', true); return; }
   cur.page = cur.total ? Math.min(cur.total, cur.page + n) : cur.page + n;
   const L = dayLog(today());
@@ -1745,13 +1824,14 @@ function readPages() {
   else { save(); render(); }
 }
 function finishBook() {
-  const cur = (S.books || []).find(b => !b.finishedAt);
+  const cur = currentBook();
   if (!cur) return;
   cur.finishedAt = today(); if (!cur.total) cur.total = cur.page;
   S.stats.booksDone++;
   gainXP(100, 'mente', 5, true);
   addEvent(`Libro terminado: ${cur.title}`, 'up');
-  systemModal('LIBRO TERMINADO', `<div class="big">📖</div><p><b>${esc(cur.title)}</b></p><p class="xp-chip">+100 XP · Mente +5</p>`, 'gold');
+  const next = S.readList?.[0];
+  systemModal('LIBRO TERMINADO', `<div class="big">📖</div><p><b>${esc(cur.title)}</b></p><p class="xp-chip">+100 XP · Mente +5</p>${next ? `<p class="muted small">Siguiente en tu lista:</p><button class="btn ghost block" data-act="rl-next" data-id="${next.id}"><span class="rl-cut">▸ Empezar ${esc(next.title)}</span></button>` : ''}`, 'gold');
   save(); render();
 }
 
@@ -1850,8 +1930,10 @@ function startMentorBook(id) {
   if (!bookBoss(bk)) S.bosses.push({ id: uid(), bookId: bk.id, name: bk.boss.name, belief: bk.boss.belief, truth: bk.boss.truth, hp: bk.boss.hp, maxHp: bk.boss.hp, evidence: [], createdAt: today(), defeatedAt: null });
   const books = (S.books ||= []);
   let added = false;
-  if (!books.some(b => b.title.toLowerCase() === bk.title.toLowerCase()) && !books.some(b => !b.finishedAt)) {
-    books.push({ id: uid(), title: bk.title, author: bk.author, total: 0, page: 0, startedAt: today(), finishedAt: null });
+  if (!books.some(b => sameTitle(b.title, bk.title)) && !currentBook()) {
+    const listed = (S.readList || []).find(b => sameTitle(b.title, bk.title)); // si ya estaba apuntado, conserva sus datos
+    if (listed) S.readList = S.readList.filter(b => b !== listed);
+    books.push({ id: uid(), title: bk.title, author: bk.author, total: 0, page: 0, startedAt: today(), ...listed, finishedAt: null });
     added = true;
   }
   addEvent(`Libro ${bk.n} empezado: ${bk.title}`, 'up');
@@ -1883,7 +1965,7 @@ function mentorSection() {
   const pr = principleOfDay(bk);
   const b = bookBoss(bk);
   const rel = (S.releases || []).filter(r => r.date >= mentorStart(bk)).length;
-  const book = (S.books || []).find(x => x.title.toLowerCase() === bk.title.toLowerCase());
+  const book = [...(S.books || []), ...(S.readList || [])].find(x => sameTitle(x.title, bk.title));
   const pct = book?.total ? Math.round(Math.min(100, book.page / book.total * 100)) : null;
   const list = bk.principles.map((p, i) => `<details class="principle" ${p === pr ? 'open' : ''}><summary><span>${i + 1}</span>${esc(p.t)}</summary><p>${esc(p.d)}</p><p class="muted small">▸ Práctica: ${esc(p.p)}</p></details>`).join('');
   return `<div class="panel" style="border-left:6px solid var(--teal)">
@@ -2335,6 +2417,13 @@ document.addEventListener('click', e => {
     case 'wo-finish': finishWorkout(); break;
     case 'wo-cancel': confirmModal('Descartar entreno', 'Se borrará el entreno en curso sin dar XP.', () => { S.workout = null; save(); render(); }, 'Descartar'); break;
     case 'book-add': addBook(); break;
+    case 'rl-add': addToReadList(); break;
+    case 'rl-move': moveInReadList(id, +el.dataset.d); break;
+    case 'rl-start': startFromReadList(id); break;
+    case 'rl-next': closeModal(); ui.tab = 'focus'; ui.tool = 'read'; startFromReadList(id); break;
+    case 'rl-edit': readListModal(id); break;
+    case 'rl-save': saveReadList(id); break;
+    case 'rl-del': closeModal(); confirmModal('Quitar libro', 'Se quita de tus próximas lecturas.', () => { S.readList = S.readList.filter(b => b.id !== id); save(); render(); }, 'Quitar'); break;
     case 'book-read': readPages(); break;
     case 'book-finish': finishBook(); break;
     case 'journal-save': saveJournal(); break;
