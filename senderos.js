@@ -1,5 +1,6 @@
-/* Ascenso · Senderos: seis retos inspirados en palabras japonesas.
- * Largos (uno a la vez): Shugyo y Hara Hachi Bu. De un día: Seiza, Shokunin y Gaman. Como jefe: Gambaru.
+/* Ascenso · Senderos: retos inspirados en palabras japonesas, y los que cree cada uno.
+ * Largos (Shugyo, Hara Hachi Bu, propios), de un día (Seiza, Shokunin, Gaman, propios) y como jefe (Gambaru).
+ * Todo se puede cambiar: lo que hay en PATHS son solo los valores de partida.
  * Se carga antes que app.js y usa sus funciones cuando ya están disponibles.
  */
 'use strict';
@@ -17,50 +18,54 @@ const PATH_ICONS = {
   shokunin: pathSvg('<circle cx="16" cy="6" r="2.6" fill="currentColor"/><path d="M14.8 8.5L8 24M17.2 8.5L24 24"/><path d="M11.5 16.5h9"/><path d="M4 23.5c6 6 18 6 24 0" stroke-dasharray="3 3.6"/>'),
   // bambú que se dobla y no se rompe
   gaman: pathSvg('<path d="M8 29C8 17 11 8 23 5.5" stroke-width="3.4"/><path d="M5.5 21.5h6M7.5 14l5.5 2"/><path d="M23 5.5c3 .5 5 2.5 5.5 6-3.5-.5-5.5-2.5-5.5-6zM16 8.5c4 1.5 5.5 4.5 5 8.5-3.7-1.5-5.4-4.5-5-8.5z" fill="currentColor" stroke-width="1.2"/>'),
+  // camino que serpentea hasta una estrella
+  own: pathSvg('<path d="M7 29c12-2 14-6 7-9s-5-7 4-9"/><path d="M22 3l1.8 3.7 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6z" fill="currentColor"/>'),
   // arco de piedra al que le falta la última pieza
   gambaru: pathSvg('<path d="M4 28V18h6v10zM22 28V18h6v10z" fill="currentColor"/><path d="M4.5 15l3-5.5 5 3.2-2 3.3zM27.5 15l-3-5.5-5 3.2 2 3.3z" fill="currentColor"/><path d="M12.5 3h7l-1.7 6h-3.6z"/>'),
 };
 
 /* ======================= Datos ======================= */
-const NIGHT_HOUR = 19; // desde esta hora se responden las preguntas de la noche
+const ATTR_COLOR = { cuerpo: 'var(--moss)', mente: 'var(--teal)', disciplina: 'var(--orange)', espiritu: 'var(--violet)', oficio: 'var(--rose)' };
+// fixedRule = la regla al fallar es parte del reto y no se cambia (Shugyo siempre vuelve a cero).
+// Largos:  ask 'task' = se marca · 'night' = pregunta de sí o no. rule 'zero' = fallar vuelve a cero · 'keep' = no se pierde nada.
+// Un día:  min = temporizador · tasks = tareas propuestas · allday = dura todo el día · ask = pregunta al cerrar.
 const PATHS = {
   shugyo: {
-    name: 'Shugyo', kind: 'long', stat: 'pathShugyo', days: 100, xp: 500, attr: 'disciplina', color: 'var(--orange)',
-    tag: '100 días, una sola tarea', dayXp: 10,
-    how: ['Elige una tarea y hazla cada día durante 100 días.', 'Si fallas un día, la cuenta vuelve a cero. Tu mejor marca se guarda.', 'Elige algo que puedas hacer incluso en tu peor día.'],
+    name: 'Shugyo', kind: 'long', stat: 'pathShugyo', days: 100, xpDay: 5, attr: 'disciplina', icon: 'shugyo',
+    tag: '100 días, una sola tarea', ask: 'task', task: '', rule: 'zero', fixedRule: true, hint: 'Ej: 20 flexiones nada más levantarme',
+    how: ['Elige una tarea y hazla cada día. Mejor algo que puedas hacer incluso en tu peor día.', 'Si ya llevas otro programa entre manos, quizá te convenga terminarlo antes. Tú decides.'],
   },
   hara: {
-    name: 'Hara Hachi Bu', kind: 'long', stat: 'pathHara', days: 30, xp: 200, attr: 'cuerpo', color: 'var(--moss)',
-    tag: '30 noches parando al 80 %', dayXp: 10,
-    how: ['Come despacio y para cuando notes que ya tienes suficiente, no cuando estés lleno.', `Cada noche, desde las ${NIGHT_HOUR}:00, una pregunta: «¿Paraste al 80 %?».`, 'Un «no» no te devuelve a cero: esa noche no suma y ya está. Necesitas 30 noches de «sí».', 'Aquí no se cuentan calorías. Si un día tu cuerpo pide más, come.'],
+    name: 'Hara Hachi Bu', kind: 'long', stat: 'pathHara', days: 30, xpDay: 7, attr: 'cuerpo', icon: 'hara',
+    tag: '30 noches parando al 80 %', ask: 'night', task: '¿Paraste al 80 %?', rule: 'keep',
+    how: ['Come despacio y para cuando notes que ya tienes suficiente, no cuando estés lleno.', 'Aquí no se cuentan calorías. Si un día tu cuerpo pide más, come.'],
+  },
+  own: {
+    name: '', kind: 'long', stat: 'pathOwn', days: 30, xpDay: 5, attr: 'disciplina', icon: 'own',
+    tag: 'Ponle nombre y tus propias reglas', ask: 'task', task: '', rule: 'keep', hint: 'Ej: escribir 10 minutos', how: [],
   },
   seiza: {
-    name: 'Seiza', kind: 'day', stat: 'pathSeiza', xp: 20, attr: 'espiritu', color: 'var(--violet)',
-    tag: '5 minutos quieto y en silencio',
-    how: ['Siéntate con la espalda recta y deja el móvil delante, sin tocarlo.', 'No hay música ni guía: solo tú y el silencio.', 'Si sales de la app, el contador empieza de nuevo.'],
+    name: 'Seiza', kind: 'day', stat: 'pathSeiza', xp: 20, attr: 'espiritu', icon: 'seiza', cat: 'mente', tier: 1,
+    tag: 'Siéntate quieto y en silencio', min: 5, strict: true,
+    how: ['Siéntate con la espalda recta y deja el móvil delante, sin tocarlo.', 'No hay música ni guía: solo tú y el silencio.'],
   },
   shokunin: {
-    name: 'Shokunin', kind: 'day', stat: 'pathShokunin', xp: 20, attr: 'oficio', color: 'var(--rose)',
-    tag: 'Algo aburrido, hecho perfecto',
-    how: ['Sin prisa y sin el móvil en la mano.', 'Cuida también lo que nadie va a ver.', 'Al acabar, míralo y corrige un último detalle.'],
+    name: 'Shokunin', kind: 'day', stat: 'pathShokunin', xp: 20, attr: 'oficio', icon: 'shokunin', cat: 'incomodidad', tier: 1,
+    tag: 'Haz una tarea aburrida con la máxima precisión', ask: '¿Qué detalle has cuidado que nadie va a ver?', get tasks() { return SHOKUNIN_TASKS; },
+    how: ['Sin prisa y sin el móvil en la mano.', 'Al acabar, míralo y corrige un último detalle.'],
   },
   gaman: {
-    name: 'Gaman', kind: 'day', stat: 'pathGaman', xp: 40, attr: 'espiritu', color: 'var(--teal)',
-    tag: 'Un día entero sin quejarte',
-    how: ['Pasa el día sin convertir lo que te cuesta en el problema de los demás.', 'No es tragárselo ni fingir que es fácil. Si necesitas ayuda, pídela: eso no es quejarse.', `Por la noche, desde las ${NIGHT_HOUR}:00, escribes qué te ha costado.`],
+    name: 'Gaman', kind: 'day', stat: 'pathGaman', xp: 40, attr: 'espiritu', icon: 'gaman', cat: 'incomodidad', tier: 2,
+    tag: 'Pasa el día entero sin quejarte', allday: true, ask: '¿Qué te ha costado?', diary: true,
+    how: ['Pasa el día sin convertir lo que te cuesta en el problema de los demás.', 'No es tragárselo ni fingir que es fácil. Si necesitas ayuda, pídela: eso no es quejarse.'],
   },
   gambaru: {
-    name: 'Gambaru', kind: 'boss', stat: 'pathGambaru', attr: 'disciplina', color: 'var(--bad)',
+    name: 'Gambaru', kind: 'boss', stat: 'pathGambaru', attr: 'disciplina', icon: 'gambaru',
     tag: 'Termina lo que dejaste a medias',
-    how: ['Elige algo que empezaste y abandonaste. Se convierte en jefe.', 'Cada avance le quita vida, pero el golpe final solo llega cuando lo terminas de verdad.', 'Solo uno a la vez: hasta que no caiga, no hay otro.'],
+    how: ['Elige algo que empezaste y abandonaste. Se convierte en jefe.', 'Cada avance le quita vida y cae cuando marcas que está terminado.'],
   },
 };
-// Entran en el sorteo de la misión sorpresa con cualquier rango.
-const PATH_CHALLENGES = [
-  { t: 'Seiza: siéntate 5 minutos quieto y en silencio', a: 'espiritu', c: 'mente', tier: 1, path: 'seiza' },
-  { t: 'Shokunin: haz una tarea aburrida con la máxima precisión', a: 'oficio', c: 'incomodidad', tier: 1, path: 'shokunin' },
-  { t: 'Gaman: pasa el día entero sin quejarte', a: 'espiritu', c: 'incomodidad', tier: 2, path: 'gaman' },
-];
+const DAY_IDS = ['seiza', 'shokunin', 'gaman'];
 const SHOKUNIN_TASKS = [
   'Dobla una camiseta como si fuera a un escaparate',
   'Friega los platos y deja el fregadero seco y brillante',
@@ -78,259 +83,396 @@ const SHOKUNIN_TASKS = [
   'Barre una habitación, incluidas las esquinas',
 ];
 const GAMBARU_NAMES = ['El Inacabado', 'La Promesa Rota', 'El Eterno Mañana', 'Medio Camino', 'El Cajón Cerrado'];
-const GAMBARU_SIZES = [3, 5, 10, 20]; // avances que calculas necesitar
-const GAMBARU_FLOOR = 10;             // vida que solo se quita terminando
-const SEIZA_MS = 5 * 60000;
+const GAMBARU_FLOOR = 10; // vida que solo se quita terminando
+const NIGHT_HOUR = 19;    // hora de partida para las preguntas de la noche
+const LONG_DAY_XP = 10;
 
-/** active: sendero largo en curso · log: completados · best: mejor marca de Shugyo · gaman/shoku: retos de un día empezados */
-const paths = () => (S.paths ||= { active: null, best: 0, log: [], gaman: null, shoku: null });
-const isNight = () => new Date().getHours() >= NIGHT_HOUR;
-const graceOpen = () => new Date().getHours() < CLOSE_HOUR; // ayer aún se puede marcar
-// Al pasar de mañana a tarde o a noche cambian las preguntas: hay que repintar.
-const dayPhase = () => isNight() ? 'noche' : graceOpen() ? 'mañana' : 'tarde';
-let lastPhase = dayPhase();
-const phaseChanged = () => { const f = dayPhase(); if (f === lastPhase) return false; lastPhase = f; return true; };
+/* ======================= Estado ======================= */
+/** active: largos en curso · best: mejor marca por sendero · log: completados · today: retos de un día empezados
+ *  cfg: cambios sobre los retos de un día de serie · mine: retos de un día propios */
+const newPaths = () => ({ v: 2, active: [], best: {}, log: [], today: {}, cfg: {}, mine: [] });
+/** Pasa los datos de la primera versión de los senderos a la actual. */
+function migratePaths(st) {
+  const o = st.paths;
+  if (o?.v === 2) { st.paths = { ...newPaths(), ...o }; return; }
+  const p = st.paths = newPaths();
+  if (!o) return;
+  p.log = o.log || [];
+  if (o.best) p.best.shugyo = o.best;
+  const a = o.active;
+  if (a?.id === 'shugyo') {
+    const n = newLong('shugyo', { task: a.task, start: a.run ? addDays(a.last, 1 - a.run) : a.start });
+    for (let i = 0; i < a.run; i++) n.marks[addDays(a.last, -i)] = true;
+    n.prev = a.run; p.active.push(n);
+  } else if (a?.id === 'hara') p.active.push(newLong('hara', { start: a.start, marks: { ...a.ans } }));
+  if (o.gaman) p.today.gaman = { date: o.gaman.date };
+  if (o.shoku) p.today.shokunin = { date: o.shoku.date, task: o.shoku.task };
+}
+const paths = () => S.paths;
+const hourNow = () => new Date().getHours();
+const graceOpen = () => hourNow() < CLOSE_HOUR; // ayer aún está pendiente, no fallado
+// Las preguntas cambian con la hora: al pasar a otra hora se repinta.
+let lastHour = hourNow();
+const phaseChanged = () => { const h = hourNow(); if (h === lastHour) return false; lastHour = h; return true; };
+
+/** Reto de un día con los cambios del usuario aplicados. undefined si se borró. */
+function dayDef(id) {
+  if (DAY_IDS.includes(id)) { const d = { ...PATHS[id], ...paths().cfg[id] }; return { hour: NIGHT_HOUR, ...d }; }
+  const m = paths().mine.find(x => x.id === id);
+  return m && { kind: 'day', stat: 'pathOwn', xp: 20, cat: 'incomodidad', tier: 1, how: [], hour: NIGHT_HOUR, ...m };
+}
+const dayIds = () => [...DAY_IDS, ...paths().mine.map(m => m.id)];
+const dayTag = d => (d.min ? `${d.min} min · ` : '') + (d.tag || '');
+const icon = k => PATH_ICONS[k] || PATH_ICONS.own;
+/** Retos de un día que pueden salir como misión sorpresa. */
+const pathChallenges = () => dayIds().map(id => ({ id, d: dayDef(id) })).filter(x => x.d.surprise !== false)
+  .map(({ id, d }) => ({ t: `${d.name}${d.tag ? `: ${d.tag.charAt(0).toLowerCase()}${d.tag.slice(1)}` : ''}${d.min ? ` (${d.min} min)` : ''}`, a: d.attr, c: d.cat, tier: d.tier, path: id }));
 const pathDone = (id, d) => paths().log.some(x => x.id === id && x.date === d);
 const pathSurprise = (id, d) => Object.values(S.surprises).find(s => s.date === d && s.path === id && !s.done && !s.resolved);
-const liveGambaru = () => S.bosses.find(b => b.kind === 'gambaru' && !b.defeatedAt);
-const howList = p => `<ul class="path-how">${p.how.map(x => `<li>${x}</li>`).join('')}</ul>`;
+const liveGambaru = () => S.bosses.filter(b => b.kind === 'gambaru' && !b.defeatedAt);
 
-/** Apunta un sendero completado (como mucho uno igual al día). Devuelve true si es nuevo. */
-function recordPath(id, d, text, note = '') {
-  if (PATHS[id].kind === 'day' && pathDone(id, d)) return false;
-  paths().log.unshift({ id, date: d, text, note });
-  S.stats[PATHS[id].stat]++;
-  addEvent(`Sendero completado: ${PATHS[id].name}`, 'up');
+/** Apunta un sendero completado (los de un día, como mucho uno igual al día). Devuelve true si es nuevo. */
+function recordPath(id, d, text, note = '', name = '') {
+  const def = PATHS[id] || dayDef(id), day = def ? def.kind === 'day' : true;
+  if (day && pathDone(id, d)) return false;
+  name ||= def?.name || 'Reto propio';
+  paths().log.unshift({ id, name, kind: day ? 'day' : def.kind, date: d, text, note });
+  S.stats[def?.stat || 'pathOwn']++;
+  addEvent(`Sendero completado: ${name}`, 'up');
   return true;
+}
+/** Senderos de un día d, para el detalle del calendario. */
+function pathsOfDay(d, skipId) {
+  const L = S.log[d] || {};
+  return [...Object.values(L.paths || {}), ...(L.path ? [L.path] : []),
+    ...paths().log.filter(x => x.date === d && (x.kind || PATHS[x.id]?.kind) === 'day' && x.id !== skipId).map(x => `${x.name || PATHS[x.id]?.name}: ${x.text}`)];
 }
 
 /* ======================= Senderos largos ======================= */
-function startLong(id, task) {
-  const p = paths();
-  if (p.active) { toast('Ya tienes un sendero largo en marcha', true); return; }
-  p.active = id === 'shugyo' ? { id, task, start: today(), run: 0, last: null, resets: 0 } : { id, start: today(), ans: {} };
-  addEvent(`Sendero empezado: ${PATHS[id].name}`);
-  save(); closeModal(); render();
-  toast(`${PATHS[id].name} en marcha`);
+function newLong(id, over = {}) {
+  const { name, task, days, rule, ask, attr, icon: ic } = PATHS[id];
+  return { key: uid(), id, name, task, days, rule, ask, attr, icon: ic, hour: NIGHT_HOUR, wd: [], base: 0, start: today(), marks: {}, off: [], prev: 0, ...over };
 }
-/** Días desde el último marcado: 0 hecho hoy, 1 falta hoy, 2 falta también ayer. */
-const shugyoGap = a => diffDays(a.last || addDays(a.start, -1), today());
-const shugyoLate = a => { const g = shugyoGap(a); return g > 2 || (g === 2 && !graceOpen()); };
-const pathsDue = () => { const a = S.paths?.active; return a?.id === 'shugyo' && shugyoLate(a); };
-/** Si se ha saltado un día de Shugyo y ya no se puede marcar, la cuenta vuelve a cero. */
-function closePaths() {
-  const p = paths(), a = p.active;
-  if (p.gaman && (p.gaman.date < addDays(today(), -1) || (p.gaman.date < today() && !graceOpen()))) p.gaman = null;
-  if (p.shoku && p.shoku.date !== today()) p.shoku = null;
-  if (a?.id === 'shugyo' && shugyoLate(a)) resetShugyo(a);
-}
-function resetShugyo(a) {
-  const p = paths(), run = a.run;
-  p.best = Math.max(p.best, run);
-  Object.assign(a, { run: 0, last: null, start: today() });
-  if (!run) return;
-  a.resets++;
-  addEvent(`Shugyo vuelve a cero (llegaste al día ${run})`, 'down');
-  systemModal('SHUGYO · VUELTA A CERO', `<div class="big">Día ${run} → 0</div><p>Faltó un día de <b>${esc(a.task)}</b>.</p><p class="muted">Tu mejor marca es de ${p.best} ${p.best === 1 ? 'día' : 'días'}. Hoy puede ser otra vez el día 1.</p>`, 'danger');
-}
-function markShugyo(d) {
-  const p = paths(), a = p.active, def = PATHS.shugyo;
-  if (a?.id !== 'shugyo') return;
-  const gap = shugyoGap(a);
-  if (d === today() && gap <= 0) { // desmarcar hoy
-    a.run--; a.last = a.run ? addDays(d, -1) : null;
-    if (!a.run) a.start = d;
-    delete dayLog(d).path;
-    gainXP(-def.dayXp, def.attr, -1);
-  } else {
-    if (gap !== diffDays(d, today()) + 1) return; // solo el día que toca
-    a.run++; a.last = d;
-    dayLog(d).path = `Shugyo · día ${a.run}: ${a.task}`;
-    gainXP(def.dayXp, def.attr, 1);
-    if (a.run >= def.days) { p.best = Math.max(p.best, a.run); finishLong(`${def.days} días: ${a.task}`); return; }
+const findLong = key => paths().active.find(a => a.key === key);
+const isPaused = a => a.off.some(([, to]) => !to);
+/** Días que no tocan: fuera de los días elegidos o en pausa. */
+const dayOff = (a, d) => (a.wd.length > 0 && !a.wd.includes(parseDate(d).getDay())) || a.off.some(([from, to]) => d >= from && (!to || d < to));
+/** Días conseguidos. Se calcula siempre desde lo marcado, así corregir un día recupera la cuenta. */
+function longCount(a) {
+  if (a.rule === 'keep') return a.base + Object.values(a.marks).filter(Boolean).length;
+  const t = today(), y = addDays(t, -1);
+  let n = 0;
+  for (let d = t; d >= a.start; d = addDays(d, -1)) {
+    const m = a.marks[d];
+    if (m) n++;
+    else if (dayOff(a, d) || (m === undefined && (d === t || (d === y && graceOpen())))) continue;
+    else return n;
   }
+  return n + a.base;
+}
+const yesterdayOpen = a => { const y = addDays(today(), -1); return graceOpen() && y >= a.start && a.marks[y] === undefined && !dayOff(a, y); };
+function setMark(a, d, v) {
+  const was = a.marks[d];
+  if (v === undefined) delete a.marks[d]; else a.marks[d] = v;
+  const L = dayLog(d);
+  L.paths ||= {};
+  if (v === undefined) delete L.paths[a.key]; else L.paths[a.key] = `${a.name}: ${a.task}${a.ask === 'night' ? (v ? ' Sí' : ' No') : v ? '' : ' (no)'}`;
+  // En las preguntas el XP es por responder con sinceridad; en las tareas, por hacerlas.
+  const paid = x => a.ask === 'night' ? x !== undefined : x === true;
+  const diff = paid(v) - paid(was);
+  if (diff) gainXP(diff * LONG_DAY_XP, a.attr, diff);
+  touchLong(a);
+  if (v && a.prev >= a.days) { finishLong(a); return; }
   save(); render();
 }
-const haraYes = a => Object.values(a.ans).filter(Boolean).length;
-function answerHara(d, yes) {
-  const a = paths().active, def = PATHS.hara;
-  if (a?.id !== 'hara' || d < a.start) return;
-  const first = !(d in a.ans);
-  a.ans[d] = yes;
-  dayLog(d).path = `Hara Hachi Bu: ${yes ? 'paré al 80 %' : 'no paré al 80 %'}`;
-  // El XP es por responder con sinceridad; solo el «sí» acerca al final.
-  if (first) gainXP(def.dayXp, def.attr, 1);
-  if (haraYes(a) >= def.days) { finishLong(`${def.days} noches al 80 %`); return; }
-  save(); render();
+function touchLong(a) {
+  a.prev = longCount(a);
+  paths().best[a.id] = Math.max(paths().best[a.id] || 0, a.prev);
 }
-function finishLong(text) {
-  const p = paths(), id = p.active.id, def = PATHS[id];
-  p.active = null;
-  systemModal('SENDERO COMPLETADO', `<div class="emblem big-emblem on">${PATH_ICONS[id]}</div><div class="big">${def.name}</div><p>${esc(text)}</p><p class="xp-chip">+${def.xp} XP · ${ATTRS[def.attr].name} +10</p>`, 'gold');
-  recordPath(id, today(), text);
-  gainXP(def.xp, def.attr, 10, true);
-  save(); render();
+/** Al cerrar el día: avisa si una cuenta ha vuelto a cero y descarta retos de un día caducados. */
+function closePaths() {
+  const p = paths(), y = addDays(today(), -1);
+  for (const [id, x] of Object.entries(p.today)) if (!dayDef(id) || x.date < y || (x.date === y && !(dayDef(id).allday && graceOpen()))) delete p.today[id];
+  for (const a of p.active) {
+    const n = longCount(a);
+    if (a.rule === 'zero' && a.prev > 0 && n < a.prev) {
+      addEvent(`${a.name} vuelve a cero (llegaste al día ${a.prev})`, 'down');
+      systemModal('VUELTA A CERO', `<div class="big">Día ${a.prev} → ${n}</div><p>Faltó un día de <b>${esc(a.task)}</b>.</p><p class="muted">¿Lo hiciste y se te olvidó marcarlo? Corrígelo en Kit › Senderos y recuperas la cuenta.</p>`, 'danger');
+    }
+    a.prev = n;
+  }
 }
-function quitLong() {
-  const p = paths(), a = p.active;
-  if (!a) return;
-  if (a.id === 'shugyo') p.best = Math.max(p.best, a.run);
-  addEvent(`Sendero abandonado: ${PATHS[a.id].name}`);
-  p.active = null;
+function finishLong(a) {
+  const p = paths(), pts = 10, xp = Math.min(1000, a.days * PATHS[a.id].xpDay);
+  p.active = p.active.filter(x => x !== a);
+  const text = `${a.days} días: ${a.task}`;
+  systemModal('SENDERO COMPLETADO', `<div class="emblem big-emblem on">${icon(a.icon)}</div><div class="big">${esc(a.name)}</div><p>${esc(text)}</p><p class="xp-chip">+${xp} XP · ${ATTRS[a.attr].name} +${pts}</p>`, 'gold');
+  recordPath(a.id, today(), text, '', a.name);
+  gainXP(xp, a.attr, pts, true);
   save(); render();
 }
 
-const pathCells = (n, on) => `<div class="path-cells n${n}">${Array.from({ length: n }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</div>`;
-/** Lo que toca hoy en el sendero largo. Se usa en Misiones y en Kit › Senderos. */
-function longToday() {
-  const a = paths().active, t = today(), y = addDays(t, -1);
-  if (a.id === 'shugyo') {
-    const gap = shugyoGap(a), done = gap <= 0;
-    if (gap === 2) return `<p style="margin:0 0 10px">Ayer quedó sin marcar: <b>${esc(a.task)}</b>. ¿Lo hiciste?</p>
-      <div class="row"><button class="btn ghost grow" data-sd="shugyo-no">No · a cero</button><button class="btn grow" data-sd="shugyo" data-d="${y}">Sí, lo hice</button></div>
-      <p class="muted small" style="margin:10px 0 0">Tienes hasta las ${CLOSE_HOUR}:00 para responder.</p>`;
-    return `<button class="mission path-mission ${done ? 'done' : ''}" data-sd="shugyo" data-d="${t}"><span class="check">✓</span><span class="grow"><span class="m-name">${esc(a.task)}</span>
-      <span class="m-meta">${done ? 'Hecho hoy. Mañana, otra vez.' : `Hoy toca el día ${a.run + 1}`}</span></span><span class="xp-chip">+${PATHS.shugyo.dayXp}</span></button>`;
+/** Lo que toca hoy en un sendero largo. */
+function longToday(a) {
+  const t = today(), y = addDays(t, -1), k = `data-k="${a.key}"`;
+  if (isPaused(a)) return `<div class="row between"><span class="muted">En pausa. No pierdes nada.</span><button class="btn" data-sd="pause" ${k}>Reanudar</button></div>`;
+  const ask = (d, title) => `<p class="path-q">${title}</p><div class="row"><button class="btn grow ${a.marks[d] === true ? 'ghost' : a.marks[d] === false ? '' : 'ghost'}" aria-pressed="${a.marks[d] === false}" data-sd="mark" ${k} data-d="${d}" data-v="0">No</button><button class="btn grow ${a.marks[d] === false ? 'ghost' : ''}" aria-pressed="${a.marks[d] === true}" data-sd="mark" ${k} data-d="${d}" data-v="1">Sí</button></div>`;
+  if (yesterdayOpen(a)) return ask(y, a.ask === 'night' ? `Ayer: <b>${esc(a.task)}</b>` : `¿Hiciste ayer <b>${esc(a.task)}</b>?`);
+  if (a.ask === 'task') {
+    const done = a.marks[t] === true;
+    return `<button class="mission path-mission ${done ? 'done' : ''}" aria-pressed="${done}" data-sd="mark" ${k} data-d="${t}" data-v="${done ? '' : '1'}"><span class="check">✓</span><span class="grow"><span class="m-name">${esc(a.task)}</span>
+      <span class="m-meta">${done ? 'Hecho. Toca otra vez para desmarcar' : dayOff(a, t) ? 'Hoy descansas, pero puedes sumarlo' : 'Toca para marcarlo'}</span></span><span class="xp-chip">+${LONG_DAY_XP}</span></button>`;
   }
-  const ask = (d, q) => `<p style="margin:0 0 10px">${q}</p><div class="row"><button class="btn grow ${a.ans[d] === false ? '' : 'ghost'}" data-sd="hara" data-d="${d}" data-v="0">No</button><button class="btn grow ${a.ans[d] ? '' : a.ans[d] === false ? 'ghost' : ''}" data-sd="hara" data-d="${d}" data-v="1">Sí</button></div>`;
-  if (graceOpen() && y >= a.start && !(y in a.ans)) return ask(y, '<b>¿Paraste ayer al 80 %?</b>');
-  if (t in a.ans) return ask(t, `Respondido: <b>${a.ans[t] ? 'hoy paraste al 80 %' : 'hoy no. Mañana será otra noche'}</b>.`);
-  if (isNight()) return ask(t, '<b>¿Paraste hoy al 80 %?</b>');
-  return `<p class="muted" style="margin:0">Come despacio y para antes de llenarte. Esta noche, desde las ${NIGHT_HOUR}:00, te lo pregunto.</p>`;
+  if (t in a.marks) return ask(t, `Hoy has respondido <b>${a.marks[t] ? 'sí' : 'no'}</b>. Puedes cambiarlo.`);
+  if (hourNow() >= a.hour || ui.askNow === a.key) return ask(t, `<b>${esc(a.task)}</b>`);
+  return `<div class="row between"><span class="muted">Te lo pregunto a partir de las ${a.hour}:00.</span><button class="btn ghost" data-sd="ask-now" ${k}>Responder ya</button></div>`;
 }
-function longPanel(full) {
-  const p = paths(), a = p.active;
-  if (!a) return '';
-  const def = PATHS[a.id], n = a.id === 'shugyo' ? a.run : haraYes(a);
-  return `<div class="panel path-panel" style="--pc:${def.color}"><div class="row between"><p class="sys-title">Sendero · ${def.name}</p><b class="path-num">${n}<small>/${def.days}</small></b></div>
-    ${full ? pathCells(def.days, n) : `<div class="mini-bar" style="margin-bottom:12px"><i style="width:${n / def.days * 100}%"></i></div>`}
-    ${longToday()}
-    ${full ? `<div class="row between" style="margin-top:12px"><span class="muted small">${a.id === 'shugyo' ? `Mejor marca: ${Math.max(p.best, a.run)} · Vueltas a cero: ${a.resets}` : `Noches respondidas: ${Object.keys(a.ans).length}`}</span><button class="link-btn" data-sd="quit">Abandonar</button></div>` : ''}</div>`;
+function longPanel(a, full) {
+  const n = longCount(a), k = `data-k="${a.key}"`, pct = Math.min(100, n / a.days * 100);
+  const cells = full && a.days <= 200 ? `<div class="path-cells" style="grid-template-columns:repeat(${a.days <= 40 ? 10 : 20},1fr)" aria-hidden="true">${Array.from({ length: a.days }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>`
+    : `<div class="mini-bar" style="margin-bottom:12px" aria-hidden="true"><i style="width:${pct}%"></i></div>`;
+  let extra = '';
+  if (full) {
+    const days = Array.from({ length: 14 }, (_, i) => addDays(today(), i - 13)).filter(d => d >= a.start);
+    extra = `<details class="path-more" ${ui.fixDays === a.key ? 'open' : ''}><summary data-sd="fix" ${k}>Corregir días</summary>
+        <div class="fix-days">${days.map(d => { const m = a.marks[d]; return `<button class="${m ? 'on' : m === false ? 'no' : ''}" aria-pressed="${!!m}" aria-label="${fmtDate(d)}: ${m ? 'hecho' : 'sin hacer'}" data-sd="mark" ${k} data-d="${d}" data-v="${m ? (a.ask === 'night' ? '0' : '') : '1'}"><small>${WEEKDAYS[parseDate(d).getDay()]}</small>${parseDate(d).getDate()}</button>`; }).join('')}</div></details>
+      <p class="muted small">${a.rule === 'zero' ? 'Si fallas, vuelve a cero' : 'Si fallas, no pierdes nada'} · Mejor marca: ${Math.max(paths().best[a.id] || 0, n)}</p>
+      <div class="row"><button class="btn ghost grow" data-sd="edit-long" ${k}>Personalizar</button>${isPaused(a) || PATHS[a.id].fixedRule ? '' : `<button class="btn ghost grow" data-sd="pause" ${k}>Pausar</button>`}</div>`;
+  }
+  return `<div class="panel path-panel" style="--pc:${ATTR_COLOR[a.attr]}"><div class="row between"><p class="sys-title">${esc(a.name)}</p><b class="path-num" aria-label="${n} de ${a.days} días">${n}<small>/${a.days}</small></b></div>
+    ${cells}${longToday(a)}${extra}</div>`;
+}
+function togglePause(a) {
+  const open = a.off.find(x => !x[1]);
+  if (open) { open[1] = today(); if (open[0] === open[1]) a.off = a.off.filter(x => x !== open); toast(`${a.name} sigue`); }
+  else { a.off.push([today(), null]); toast(`${a.name} en pausa`); }
+  touchLong(a); save(); render();
+}
+
+/* ======================= Formularios ======================= */
+const fText = (id, label, val, ph = '') => `<label class="f" for="${id}">${label}</label><input class="input" id="${id}" value="${esc(val)}" placeholder="${esc(ph)}">`;
+const fArea = (id, label, val, ph = '') => `<label class="f" for="${id}">${label}</label><textarea class="input" id="${id}" placeholder="${esc(ph)}">${esc(val)}</textarea>`;
+const fNum = (id, label, val, min, max) => `<label class="f" for="${id}">${label}</label><div class="stepper"><button class="btn ghost" data-sd="step" data-n="-1" aria-label="Menos">−</button><input class="input" id="${id}" type="number" inputmode="numeric" min="${min}" max="${max}" value="${val}"><button class="btn ghost" data-sd="step" data-n="1" aria-label="Más">+</button></div>`;
+/** Botones de elección. Con multi se pueden marcar varios. */
+const fChips = (id, label, opts, on, multi) => `<div class="f" id="${id}-l">${label}</div><div class="chips path-chips" id="${id}" role="group" aria-labelledby="${id}-l" ${multi ? 'data-multi="1"' : ''}>${opts.map(([v, t, aria]) => { const is = multi ? on.includes(v) : String(on) === String(v); return `<button class="chip ${is ? 'on' : ''}" aria-pressed="${is}" ${aria ? `aria-label="${aria}"` : ''} data-sd="chip" data-v="${v}">${t}</button>`; }).join('')}</div>`;
+const fHour = (id, label, val) => `<label class="f" for="${id}">${label}</label><select class="input" id="${id}">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === +val ? 'selected' : ''}>${h}:00</option>`).join('')}</select>`;
+const fLook = d => fChips('pf-attr', 'Suma a', Object.entries(ATTRS).map(([k, a]) => [k, a.name]), d.attr)
+  + fChips('pf-icon', 'Emblema', Object.keys(PATH_ICONS).map(k => [k, PATH_ICONS[k], `Emblema ${PATHS[k].name || 'estrella'}`]), d.icon);
+const vText = id => document.getElementById(id).value.trim();
+const vNum = id => { const el = document.getElementById(id); return Math.min(+el.max, Math.max(+el.min, Math.round(+el.value || 0))); };
+const vChip = id => document.querySelector(`#${id} .chip.on`)?.dataset.v;
+const vChips = id => [...document.querySelectorAll(`#${id} .chip.on`)].map(c => c.dataset.v);
+const howList = lines => lines?.length ? `<ul class="path-how">${lines.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+/** Marco común de fichas y formularios. keep evita que se cierre al tocar fuera y se pierda lo escrito. */
+function pathModal(d, title, body, keep) {
+  openModal(`<div class="panel path-panel ${keep ? 'keep-open' : ''}" style="--pc:${ATTR_COLOR[d.attr]}"><div class="row between"><p class="sys-title">${title}</p><button class="btn ghost path-x" data-act="close-modal" aria-label="Cerrar">✕</button></div>${body}</div>`);
+}
+const pathHead = d => `<div class="row path-head"><span class="path-ico">${icon(d.icon)}</span><div class="grow"><div class="book-title">${esc(d.name || 'Sendero propio')}</div><div class="muted">${esc(d.kind === 'day' ? dayTag(d) : d.tag || '')}</div></div></div>`;
+
+/** Empezar un sendero largo (id) o cambiar uno en marcha (key). */
+function longForm(id, key) {
+  const a = key ? findLong(key) : newLong(id), def = PATHS[a.id];
+  const wd = a.wd.length ? a.wd : [0, 1, 2, 3, 4, 5, 6];
+  pathModal(a, key ? 'Personalizar' : 'Empezar', `${key ? '' : `${pathHead({ ...def })}${howList(def.how)}`}
+    ${a.id === 'own' || key ? fText('pf-name', 'Nombre', a.name, 'Ej: Escritura') : ''}
+    ${fText('pf-task', a.ask === 'night' ? 'Tu pregunta' : 'Tu tarea', a.task, def.hint || '')}
+    ${fNum('pf-days', 'Cuántos días', a.days, 1, 1000)}
+    ${def.fixedRule ? '<p class="path-rule">Si fallas un día, vuelves a cero.</p>' : fChips('pf-rule', 'Si fallas un día', [['zero', 'Vuelvo a cero'], ['keep', 'No pierdo nada']], a.rule)}
+    <details class="path-more"><summary>Más opciones</summary>
+      ${a.id === 'own' || key ? '' : fText('pf-name', 'Nombre', a.name)}
+      ${fChips('pf-ask', 'Cómo se marca', [['task', 'Lo marco yo'], ['night', 'Me pregunta: sí o no']], a.ask)}
+      ${fHour('pf-hour', 'Hora de la pregunta', a.hour)}
+      ${fChips('pf-wd', 'Qué días toca', [1, 2, 3, 4, 5, 6, 0].map(i => [i, WEEKDAYS[i], WEEKDAY_NAMES[i]]), wd, true)}
+      ${fNum('pf-base', 'Días que ya llevabas hechos', a.base, 0, 999)}
+      ${fLook(a)}</details>
+    <button class="btn block" style="margin-top:16px" data-sd="save-long" data-id="${a.id}" data-k="${key || ''}">${key ? 'Guardar cambios' : 'Empezar hoy'}</button>
+    ${key ? `<button class="btn ghost block" style="margin-top:10px" data-sd="quit" data-k="${key}">Abandonar sendero</button>` : ''}`, true);
+}
+function saveLong(id, key) {
+  const task = vText('pf-task');
+  if (!task) { toast('Escribe tu tarea o pregunta', true); document.getElementById('pf-task').focus(); return; }
+  const wd = vChips('pf-wd').map(Number);
+  const data = { name: vText('pf-name') || PATHS[id].name || task, task, days: vNum('pf-days'), rule: PATHS[id].fixedRule ? PATHS[id].rule : vChip('pf-rule'), ask: vChip('pf-ask'), hour: +document.getElementById('pf-hour').value,
+    wd: wd.length === 7 ? [] : wd, base: vNum('pf-base'), attr: vChip('pf-attr'), icon: vChip('pf-icon') };
+  let a = key && findLong(key);
+  if (a) Object.assign(a, data);
+  else { a = newLong(id, data); paths().active.push(a); addEvent(`Sendero empezado: ${a.name}`); }
+  touchLong(a);
+  closeModal();
+  if (a.prev >= a.days) { finishLong(a); return; }
+  save(); render(); if (!key) window.scrollTo(0, 0);
+  toast(key ? 'Cambios guardados' : `${a.name} en marcha`);
+}
+
+/** Crear o cambiar un reto de un día. */
+function dayForm(id) {
+  const own = !DAY_IDS.includes(id), d = id ? dayDef(id) : { name: '', tag: '', attr: 'disciplina', icon: 'own', hour: NIGHT_HOUR, how: [] };
+  pathModal(d, id ? 'Personalizar' : 'Nuevo reto', `${fText('pf-name', 'Nombre', d.name, 'Ej: Día sin pantallas')}
+    ${fText('pf-tag', 'En qué consiste', d.tag || '', 'Ej: nada de móvil hasta la noche')}
+    ${fNum('pf-min', 'Temporizador en minutos (0 = sin temporizador)', d.min || 0, 0, 240)}
+    ${fChips('pf-strict', 'Si sales de la app con el temporizador', [['1', 'Empieza de nuevo'], ['', 'Sigue contando']], d.strict ? '1' : '')}
+    ${fChips('pf-surprise', '¿Puede salir como misión sorpresa?', [['1', 'Sí'], ['', 'No']], d.surprise === false ? '' : '1')}
+    <details class="path-more"><summary>Más opciones</summary>
+      ${fChips('pf-allday', 'Duración', [['', 'Un momento'], ['1', 'Todo el día']], d.allday ? '1' : '')}
+      ${fHour('pf-hour', 'Si dura todo el día, recordármelo a las', d.hour)}
+      ${fArea('pf-tasks', 'Tareas que te propongo (una por línea)', (d.tasks || []).join('\n'), 'Déjalo vacío si no hace falta')}
+      ${fText('pf-asktext', 'Pregunta al terminar (opcional)', d.ask || '', 'Ej: ¿qué has notado?')}
+      ${fChips('pf-diary', 'Lo que escribas', [['1', 'Va a mi Diario'], ['', 'Se queda aquí']], d.diary ? '1' : '')}
+      ${fArea('pf-how', 'Instrucciones (una por línea)', (d.how || []).join('\n'))}
+      ${fLook(d)}</details>
+    <button class="btn block" style="margin-top:16px" data-sd="save-day" data-id="${id || ''}">${id ? 'Guardar cambios' : 'Crear reto'}</button>
+    ${!id ? '' : own ? `<button class="btn ghost block" style="margin-top:10px" data-sd="del-day" data-id="${id}">Eliminar reto</button>` : paths().cfg[id] ? `<button class="btn ghost block" style="margin-top:10px" data-sd="reset-day" data-id="${id}">Volver al original</button>` : ''}`, true);
+}
+function saveDay(id) {
+  const name = vText('pf-name'), lines = x => vText(x).split('\n').map(s => s.trim()).filter(Boolean);
+  if (!name) { toast('Ponle un nombre', true); document.getElementById('pf-name').focus(); return; }
+  const data = { name, tag: vText('pf-tag'), min: vNum('pf-min'), strict: !!vChip('pf-strict'), surprise: !!vChip('pf-surprise'), allday: !!vChip('pf-allday'), hour: +document.getElementById('pf-hour').value,
+    tasks: lines('pf-tasks'), ask: vText('pf-asktext'), diary: !!vChip('pf-diary'), how: lines('pf-how'), attr: vChip('pf-attr'), icon: vChip('pf-icon') };
+  const p = paths();
+  if (DAY_IDS.includes(id)) p.cfg[id] = data;
+  else if (id) Object.assign(p.mine.find(m => m.id === id), data);
+  else p.mine.push({ id: `m_${uid()}`, ...data });
+  save(); closeModal(); render(); toast(id ? 'Cambios guardados' : 'Reto creado');
 }
 
 /* ======================= Retos de un día ======================= */
+/** Día en que está en marcha un reto (hoy, o ayer si duraba todo el día). null si no se ha empezado. */
+const dayRunning = id => paths().today[id]?.date || (dayDef(id)?.allday && pathSurprise(id, today()) ? today() : null);
+const proposeTask = d => d.tasks?.length ? d.tasks[(dailyIndex(d.tasks.length) + (ui.taskShift || 0)) % d.tasks.length] : '';
+function openDayPath(id, forDate) {
+  const d = dayDef(id);
+  if (!d) return;
+  const run = forDate || dayRunning(id), past = run && run < today(), st = paths().today[id];
+  const note = `${fArea('pd-note', esc(d.ask || 'Nota'), '', 'Opcional')}`;
+  const finish = (label, cls = '') => `<button class="btn grow ${cls}" data-sd="day-ok" data-id="${id}" data-d="${run || today()}">${label}</button>`;
+  let act;
+  if (d.min && !past) act = `${d.strict ? '<p class="muted small">Si sales de la app, el contador empieza de nuevo.</p>' : ''}<button class="btn block" data-sd="timer" data-id="${id}">Empezar ${d.min} min</button>`;
+  else if (d.allday) act = run
+    ? `<p class="path-q">${past ? 'Ayer' : 'Hoy'}: en marcha. Ciérralo cuando quieras.</p>${note}<div class="row" style="margin-top:12px"><button class="btn ghost grow" data-sd="day-no" data-id="${id}" data-d="${run}">Hoy no pude</button>${finish('Conseguido')}</div>`
+    : `<button class="btn block" data-sd="day-start" data-id="${id}">Empezar hoy</button>`;
+  else {
+    const task = st?.task ?? proposeTask(d);
+    act = `${d.tasks?.length ? `<label class="f" for="pd-task">Tarea (puedes escribir la tuya)</label><textarea class="input path-task" id="pd-task">${esc(task)}</textarea>
+        <button class="btn ghost block" style="margin:8px 0 0" data-sd="day-other" data-id="${id}">↻ Proponme otra</button>` : ''}${note}
+      <div class="row" style="margin-top:12px">${st ? '' : `<button class="btn ghost grow" data-sd="day-start" data-id="${id}">Para luego</button>`}${finish('✓ Hecho')}</div>`;
+  }
+  pathModal(d, 'Reto de un día', `${pathHead(d)}${howList(d.how)}${pathDone(id, run || today()) ? '<p class="muted small">Ya lo has hecho hoy. Puedes repetirlo, sin XP.</p>' : ''}${act}
+    <button class="link-btn" data-sd="edit-day" data-id="${id}">Personalizar este reto</button>`, !d.min);
+}
+function startDay(id) {
+  const task = document.getElementById('pd-task')?.value.trim();
+  paths().today[id] = { date: today(), ...(task ? { task } : {}) };
+  save(); closeModal(); render(); toast('Lo tienes en Misiones');
+}
 /** Cierra un reto de un día: completa la misión sorpresa si era esa o da el XP propio una vez al día. */
-function finishDayPath(id, text, note = '', d = today(), extra = '') {
-  const def = PATHS[id], sp = pathSurprise(id, d);
+function finishDayPath(id, { d = today(), text, note = '', ok = true } = {}) {
+  const def = dayDef(id), p = paths(), sp = pathSurprise(id, d);
+  if (note && def.diary) {
+    (S.journal ||= []).unshift({ id: uid(), date: d, ts: Date.now(), text: note, mood: null, q: `${def.name}: ${def.ask || 'nota'}${ok ? '' : ' (hoy no pude)'}` });
+    S.stats.journalEntries++;
+  }
+  if (p.today[id]?.date === d) delete p.today[id];
   closeModal();
-  const fresh = recordPath(id, d, text, note);
+  const release = id === 'gaman' ? '<button class="btn ghost block" data-sd="release">≈ Soltar lo que quede</button>' : '';
+  if (!ok) {
+    save(); render();
+    systemModal(def.name, `<div class="big">Te diste cuenta</div><p class="muted">Eso ya cuenta. Puedes volver a intentarlo cuando quieras.</p>${release}`);
+    return;
+  }
+  text ||= def.tag || def.name;
+  const fresh = recordPath(id, d, text, def.diary ? '' : note);
   const xp = sp ? sp.xp : fresh ? def.xp : 0;
-  systemModal(`${def.name.toUpperCase()} COMPLETADO`, `<div class="emblem big-emblem on">${PATH_ICONS[id]}</div><p>${esc(text)}</p>${xp ? `<p class="xp-chip">+${xp} XP · ${ATTRS[def.attr].name}</p>` : '<p class="muted small">Hoy ya habías ganado el XP de este reto.</p>'}${extra}`, 'gold');
+  systemModal('RETO COMPLETADO', `<div class="emblem big-emblem on">${icon(def.icon)}</div><div class="big">${esc(def.name)}</div><p>${esc(text)}</p>${xp ? `<p class="xp-chip">+${xp} XP · ${ATTRS[def.attr].name}</p>` : ''}${release}`, 'gold');
   if (sp) { completeSurprise(sp); return; }
   if (fresh) gainXP(def.xp, def.attr, 2, true);
   save(); render();
 }
 
-// --- Seiza
-let seiza = null; // { startAt, lastTick, iv, lock, tries, away }
-async function seizaLock() {
+// --- Temporizador
+let quiet = null; // { id, ms, strict, startAt, lastTick, iv, lock, tries, away }
+async function quietLock() {
   let lock = null;
   try { lock = await navigator.wakeLock.request('screen'); } catch { /* sin permiso o sin soporte */ }
-  if (!seiza) { lock?.release().catch(() => {}); return; }
-  seiza.lock = lock;
-  document.getElementById('sz-lock')?.classList.toggle('hidden', !!lock);
+  if (!quiet) { lock?.release().catch(() => {}); return; }
+  quiet.lock = lock;
+  document.getElementById('sz-lock')?.classList.toggle('hidden', !!lock || !quiet.strict);
 }
-function startSeiza() {
+function startQuiet(id) {
+  const d = dayDef(id);
   unlockAudio(); beep(1);
-  seiza = { startAt: Date.now(), lastTick: Date.now(), tries: 1, away: false };
-  openModal(`<div class="panel purple"><p class="sys-title">Seiza</p><div class="sys-banner">
-    <div class="ring-wrap"><svg viewBox="0 0 200 200" class="ring"><circle cx="100" cy="100" r="88" class="ring-bg"/><circle cx="100" cy="100" r="88" class="ring-fg break" id="sz-ring" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}"/></svg>
-    <div class="ring-time" id="sz-time">05:00</div></div>
-    <p class="muted" id="sz-msg">Espalda recta. No toques nada hasta la campana.</p>
-    <p class="muted small hidden" id="sz-lock">Tu iPhone puede apagar la pantalla solo y eso reinicia el contador. Evítalo en Ajustes › Pantalla y brillo › Bloqueo automático.</p></div>
-    <button class="btn ghost block" data-sd="seiza-stop">Dejarlo</button></div>`);
-  seiza.iv = setInterval(tickSeiza, 250);
-  seizaLock();
+  quiet = { id, ms: d.min * 60000, strict: d.strict, startAt: Date.now(), lastTick: Date.now(), tries: 1, away: false };
+  openModal(`<div class="panel path-panel" style="--pc:${ATTR_COLOR[d.attr]}"><p class="sys-title">${esc(d.name)}</p><div class="sys-banner">
+    <div class="ring-wrap"><svg viewBox="0 0 200 200" class="ring" aria-hidden="true"><circle cx="100" cy="100" r="88" class="ring-bg"/><circle cx="100" cy="100" r="88" class="ring-fg" style="stroke:var(--pc)" id="sz-ring" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}"/></svg>
+    <div class="ring-time" id="sz-time" role="timer">${mmss(quiet.ms)}</div></div>
+    <p class="muted" id="sz-msg" role="status">Suena una campana al terminar.</p>
+    <p class="muted small hidden" id="sz-lock">Tu iPhone puede apagar la pantalla solo y eso reinicia el contador. Evítalo en Ajustes › Pantalla y brillo › Bloqueo automático, o elige «Sigue contando» al personalizar el reto.</p></div>
+    <button class="btn ghost block" data-sd="timer-stop">Dejarlo</button></div>`);
+  quiet.iv = setInterval(tickQuiet, 250);
+  quietLock();
 }
-function stopSeiza() {
-  if (!seiza) return;
-  clearInterval(seiza.iv);
-  seiza.lock?.release().catch(() => {});
-  seiza = null;
+function stopQuiet() {
+  if (!quiet) return;
+  clearInterval(quiet.iv);
+  quiet.lock?.release().catch(() => {});
+  quiet = null;
 }
-function restartSeiza() {
-  Object.assign(seiza, { startAt: Date.now(), lastTick: Date.now(), away: false, tries: seiza.tries + 1 });
-  const m = document.getElementById('sz-msg');
-  if (m) m.textContent = `Has salido de la app: vuelta a empezar. Intento ${seiza.tries}.`;
-  beep(1); seizaLock();
-}
-function tickSeiza() {
+function tickQuiet() {
   const el = document.getElementById('sz-time');
-  if (!el) { stopSeiza(); return; }
-  if (document.hidden) { seiza.away = true; return; }
+  if (!el) { stopQuiet(); return; }
+  if (document.hidden) { quiet.away = true; return; }
   const now = Date.now();
   // Un salto grande entre avisos significa que la app ha estado parada en segundo plano.
-  if (seiza.away || now - seiza.lastTick > 5000) { restartSeiza(); return; }
-  seiza.lastTick = now;
-  const gone = now - seiza.startAt;
-  if (gone >= SEIZA_MS) {
-    const tries = seiza.tries;
-    stopSeiza(); beep(2);
-    const L = dayLog(today()); L.meditMin = (L.meditMin || 0) + 5;
-    finishDayPath('seiza', '5 minutos a solas con el silencio', tries > 1 ? `Al intento ${tries}` : '');
+  if (quiet.away || now - quiet.lastTick > 5000) {
+    quiet.away = false;
+    if (quiet.strict) {
+      quiet.startAt = now; quiet.tries++;
+      document.getElementById('sz-msg').textContent = `Has salido de la app: vuelta a empezar. Intento ${quiet.tries}.`;
+      beep(1);
+    }
+    quietLock();
+  }
+  quiet.lastTick = now;
+  const gone = now - quiet.startAt;
+  if (gone >= quiet.ms) {
+    const { id, ms, tries } = quiet, min = Math.round(ms / 60000);
+    stopQuiet(); beep(2);
+    if (id === 'seiza') { const L = dayLog(today()); L.meditMin = (L.meditMin || 0) + min; }
+    finishDayPath(id, { text: `${min} min · ${dayDef(id).tag || dayDef(id).name}`, note: tries > 1 ? `al intento ${tries}` : '' });
     return;
   }
-  el.textContent = mmss(SEIZA_MS - gone);
-  document.getElementById('sz-ring').setAttribute('stroke-dashoffset', RING_C * (1 - gone / SEIZA_MS));
+  el.textContent = mmss(quiet.ms - gone);
+  document.getElementById('sz-ring').setAttribute('stroke-dashoffset', RING_C * (1 - gone / quiet.ms));
 }
 document.addEventListener('visibilitychange', () => {
-  if (!seiza) return;
-  if (document.hidden) seiza.away = true; else tickSeiza();
+  if (!quiet) return;
+  if (document.hidden) quiet.away = true; else tickQuiet();
 });
 
-// --- Shokunin
-const shokuninTask = () => paths().shoku?.task || SHOKUNIN_TASKS[(dailyIndex(SHOKUNIN_TASKS.length) + (ui.shoku || 0)) % SHOKUNIN_TASKS.length];
-function openShokunin() {
-  const p = paths(), on = p.shoku?.date === today();
-  openPath('shokunin', `<div class="path-task"><small>${on ? 'En marcha' : 'Hoy te propongo'}</small>${esc(shokuninTask())}</div>
-    ${on ? `<label class="f">¿Qué detalle has cuidado que nadie va a ver?</label><textarea class="input" id="sk-note" placeholder="En una frase..."></textarea>
-      <button class="btn block" style="margin-top:10px" data-sd="shoku-done">✓ Terminada</button>`
-    : `<div class="row" style="margin-top:12px"><button class="btn ghost" data-sd="shoku-other">↻ Otra</button><button class="btn grow" data-sd="shoku-start">Empezar</button></div>`}`);
-}
-
-// --- Gaman
-/** Día de Gaman que se puede cerrar: el de hoy, o el de ayer hasta las 12:00. null si no hay ninguno. */
-const gamanDay = () => paths().gaman?.date || (pathSurprise('gaman', today()) ? today() : null);
-function openGaman(d = gamanDay()) {
-  if (!d) { openPath('gaman', `<button class="btn block" style="margin-top:12px" data-sd="gaman-start" ${pathDone('gaman', today()) ? 'disabled' : ''}>${pathDone('gaman', today()) ? '✓ Hecho hoy' : 'Empezar hoy'}</button>`); return; }
-  const past = d < today();
-  if (!past && !isNight()) { openPath('gaman', `<div class="path-task"><small>En marcha</small>Vuelve esta noche, desde las ${NIGHT_HOUR}:00, para cerrarlo.</div>`); return; }
-  openPath('gaman', `<label class="f">¿Qué te costó ${past ? 'ayer' : 'hoy'}?</label><textarea class="input" id="gm-note" style="min-height:110px" placeholder="Escríbelo tal cual. Aquí sí puedes soltarlo."></textarea>
-    <p class="muted small">Se guarda en tu Diario.</p>
-    <div class="row"><button class="btn ghost grow" data-sd="gaman-no" data-d="${d}">Me quejé</button><button class="btn grow" data-sd="gaman-yes" data-d="${d}">Sin quejas</button></div>`);
-}
-function closeGaman(d, ok) {
-  const text = document.getElementById('gm-note').value.trim();
-  if (!text) { toast('Escribe primero qué te costó', true); return; }
-  const p = paths();
-  (S.journal ||= []).unshift({ id: uid(), date: d, ts: Date.now(), text, mood: null, q: `Gaman: ¿qué te costó? ${ok ? '(sin quejas)' : '(me quejé)'}` });
-  S.stats.journalEntries++;
-  if (p.gaman?.date === d) p.gaman = null;
-  const release = `<button class="btn ghost block sm" data-sd="release">≈ Soltar lo que quede</button>`;
-  if (ok) { finishDayPath('gaman', 'Un día entero sin quejarte', '', d, release); return; }
-  save(); closeModal(); render();
-  systemModal('GAMAN', `<div class="big">Te diste cuenta</div><p class="muted">Eso ya es la mitad del reto. Puedes volver a intentarlo mañana.</p>${release}`);
-}
-
 /* ======================= Gambaru ======================= */
-function openGambaru() {
-  const b = liveGambaru();
-  if (b) { openBoss(b.id); return; }
-  openPath('gambaru', `<label class="f">¿Qué dejaste a medias?</label><input class="input" id="gb-what" placeholder="Ej: el curso que compré en verano">
-    <label class="f">¿Cuándo estará terminado?</label><input class="input" id="gb-end" placeholder="Ej: cuando haga el examen final">
-    <label class="f">¿Cuántos avances calculas?</label><div class="chips" id="gb-size">${GAMBARU_SIZES.map(n => `<button class="chip ${n === 5 ? 'on' : ''}" data-sd="gb-size" data-n="${n}">${n}</button>`).join('')}</div>
-    <button class="btn red block" style="margin-top:14px" data-sd="gambaru-start">Convertirlo en jefe</button>`);
+function gambaruForm(id) {
+  const b = id ? S.bosses.find(x => x.id === id) : { name: pick(GAMBARU_NAMES), belief: '', truth: '', n: 5 };
+  const n = b.n || Math.max(1, Math.round((100 - GAMBARU_FLOOR) / b.step));
+  pathModal(PATHS.gambaru, id ? 'Personalizar' : 'Empezar', `${id ? '' : `${pathHead(PATHS.gambaru)}${howList(PATHS.gambaru.how)}`}
+    ${fText('gb-what', '¿Qué dejaste a medias?', b.belief, 'Ej: el curso que compré en verano')}
+    ${fText('gb-end', '¿Cuándo estará terminado? (opcional)', b.truth, 'Ej: cuando haga el examen final')}
+    ${fNum('gb-n', '¿Cuántos avances calculas?', n, 1, 100)}
+    ${fText('gb-name', 'Nombre del jefe', b.name)}
+    <button class="btn block" style="margin-top:16px" data-sd="gambaru-save" data-id="${id || ''}">${id ? 'Guardar cambios' : 'Convertirlo en jefe'}</button>`, true);
 }
-function startGambaru() {
-  const what = document.getElementById('gb-what').value.trim(), end = document.getElementById('gb-end').value.trim();
-  if (!what) { toast('Escribe qué dejaste a medias', true); return; }
-  const n = +document.querySelector('#gb-size .chip.on').dataset.n;
-  S.bosses.push({ id: uid(), kind: 'gambaru', name: pick(GAMBARU_NAMES), belief: what, truth: end, step: Math.ceil((100 - GAMBARU_FLOOR) / n), hp: 100, maxHp: 100, evidence: [], createdAt: today(), defeatedAt: null });
-  addEvent(`Gambaru: «${what}» se convierte en jefe`);
-  save(); closeModal(); ui.tab = 'bosses'; render(); window.scrollTo(0, 0);
+function saveGambaru(id) {
+  const what = vText('gb-what');
+  if (!what) { toast('Escribe qué dejaste a medias', true); document.getElementById('gb-what').focus(); return; }
+  const n = vNum('gb-n'), data = { name: vText('gb-name') || pick(GAMBARU_NAMES), belief: what, truth: vText('gb-end'), n, step: Math.max(1, Math.ceil((100 - GAMBARU_FLOOR) / n)) };
+  if (id) Object.assign(S.bosses.find(b => b.id === id), data);
+  else {
+    S.bosses.push({ id: uid(), kind: 'gambaru', ...data, hp: 100, maxHp: 100, evidence: [], createdAt: today(), defeatedAt: null });
+    addEvent(`Gambaru: «${what}» se convierte en jefe`);
+  }
+  save(); closeModal(); render();
+  toast(id ? 'Cambios guardados' : `${data.name} te espera en Jefes`);
 }
 function hitGambaru(b, text) {
-  const dmg = Math.min(b.step, b.hp - GAMBARU_FLOOR);
+  const dmg = Math.max(0, Math.min(b.step, b.hp - GAMBARU_FLOOR));
   gainXP(XP.bossHit, 'disciplina', 1, true);
   toast(dmg ? `−${dmg} HP a ${b.name} · +${XP.bossHit} XP` : 'Solo queda terminarlo');
   damageBoss(b, dmg, text);
@@ -344,80 +486,73 @@ function finishGambaru(id) {
 const gambaruKillHtml = b => `<div class="emblem big-emblem on">${PATH_ICONS.gambaru}</div><div class="big">${esc(b.name)}</div><p>Has terminado <b>${esc(b.belief)}</b>.</p><p class="muted">Te lo prometiste y lo has cumplido.</p>`;
 
 /* ======================= Pantalla ======================= */
-/** Ficha de un sendero: emblema, reglas y lo que toque hacer. */
-function openPath(id, action) {
-  const def = PATHS[id];
-  openModal(`<div class="panel path-panel" style="--pc:${def.color}"><div class="row between"><p class="sys-title">Sendero</p><button class="btn sm ghost" data-act="close-modal" aria-label="Cerrar">✕</button></div>
-    <div class="row path-head"><span class="path-ico">${PATH_ICONS[id]}</span><div class="grow"><div class="book-title">${def.name}</div><div class="muted">${def.tag}</div></div></div>
-    ${howList(def)}${action}</div>`);
+function openPathById(id, d) {
+  if (id === 'gambaru') gambaruForm();
+  else if (PATHS[id]?.kind === 'long') longForm(id);
+  else openDayPath(id, d);
 }
-function openPathById(id) {
-  const p = paths();
-  if (id === 'gambaru') return openGambaru();
-  if (id === 'shokunin') return openShokunin();
-  if (id === 'gaman') return openGaman();
-  if (id === 'seiza') return openPath('seiza', '<button class="btn block" style="margin-top:12px" data-sd="seiza-start">Empezar 5 minutos</button>');
-  if (p.active) return openPath(id, `<p class="muted small">${p.active.id === id ? 'Lo tienes en marcha.' : `Solo puedes llevar un sendero largo a la vez. Ahora estás con ${PATHS[p.active.id].name}.`}</p>`);
-  if (id === 'hara') return openPath('hara', '<button class="btn block" style="margin-top:12px" data-sd="hara-start">Empezar hoy</button>');
-  openPath('shugyo', `<p class="mentor-practice">Si ya llevas otro programa entre manos, termínalo antes de empezar este. Aquí te espera.</p>
-    <label class="f">Tu tarea</label><input class="input" id="sg-task" placeholder="Ej: 20 flexiones nada más levantarme">
-    <button class="btn block" style="margin-top:12px" data-sd="shugyo-start">Empezar hoy</button>`);
-}
-function pathCard(id) {
-  const def = PATHS[id], p = paths(), t = today();
-  const times = p.log.filter(x => x.id === id).length;
-  const status = p.active?.id === id || (id === 'gambaru' && liveGambaru()) || (id === 'shokunin' && p.shoku?.date === t) || (id === 'gaman' && gamanDay()) ? 'En marcha'
-    : def.kind === 'day' && pathDone(id, t) ? 'Hecho hoy' : times ? `Hecho ${times === 1 ? '1 vez' : `${times} veces`}` : '';
-  return `<button class="path-card" style="--pc:${def.color}" data-sd="open" data-id="${id}"><span class="path-ico">${PATH_ICONS[id]}</span><span class="grow"><b>${def.name}</b><span class="muted">${def.tag}</span></span>${status ? `<span class="path-st">${status}</span>` : '<span class="muted">›</span>'}</button>`;
-}
+const pathCard = (d, attrs, sub, status = '', cls = '') => `<button class="path-card ${cls}" style="--pc:${ATTR_COLOR[d.attr]}" ${attrs}><span class="path-ico">${icon(d.icon)}</span><span class="grow"><b>${esc(d.name)}</b><span class="muted">${esc(sub)}</span>${status ? `<span class="path-st">${status}</span>` : ''}</span><span class="muted" aria-hidden="true">›</span></button>`;
+const addButton = (sd, text) => `<button class="btn ghost block" data-sd="${sd}" ${sd === 'open' ? 'data-id="own"' : ''}>＋ ${text}</button>`;
 function pathsSection() {
-  const p = paths(), group = (kind, title, sub) => `<div class="panel"><p class="sys-title">${title}</p><p class="muted" style="margin:0 0 12px">${sub}</p>${Object.keys(PATHS).filter(k => PATHS[k].kind === kind).map(pathCard).join('')}</div>`;
-  const log = p.log.slice(0, 15).map(x => `<div class="log-item">✓ ${PATHS[x.id].name}: ${esc(x.text)}${x.note ? ` · ${esc(x.note)}` : ''} <span class="muted">· ${fmtDate(x.date)}</span></div>`).join('');
-  return `${longPanel(true)}
-    ${group('long', 'Largos', 'Solo uno a la vez. No cuentan para el Modo Duro.')}
-    ${group('day', 'De un día', 'Hazlos cuando quieras. También pueden salirte como misión sorpresa, con más XP.')}
-    ${group('boss', 'Jefe', 'Aparece en Jefes, junto a tus creencias.')}
+  const p = paths(), t = today();
+  const times = id => { const n = p.log.filter(x => x.id === id).length; return n ? `Hecho ${n === 1 ? '1 vez' : `${n} veces`}` : ''; };
+  const long = ['shugyo', 'hara'].map(id => pathCard(PATHS[id], `data-sd="open" data-id="${id}"`, PATHS[id].tag, times(id))).join('');
+  const day = dayIds().map(id => { const d = dayDef(id); return pathCard(d, `data-sd="open" data-id="${id}"`, dayTag(d), dayRunning(id) ? 'En marcha' : pathDone(id, t) ? 'Hecho hoy' : times(id)); }).join('');
+  const boss = liveGambaru().map(b => pathCard({ name: b.name, attr: 'disciplina', icon: 'gambaru' }, `data-act="open-boss" data-id="${b.id}"`, b.belief, `${b.hp}/${b.maxHp} HP`)).join('');
+  const panel = (title, body) => `<div class="panel"><p class="sys-title">${title}</p>${body}</div>`;
+  const log = p.log.slice(0, 15).map(x => `<div class="log-item">✓ ${esc(x.name || PATHS[x.id]?.name)}: ${esc(x.text)}${x.note ? ` · ${esc(x.note)}` : ''} <span class="muted">· ${fmtDate(x.date)}</span></div>`).join('');
+  return `${p.active.map(a => longPanel(a, true)).join('')}
+    ${panel('Varios días', long + addButton('open', 'Crear el mío'))}
+    ${panel('De un día', day + addButton('new-day', 'Crear el mío'))}
+    ${panel('Jefe', boss + pathCard(PATHS.gambaru, 'data-sd="open" data-id="gambaru"', PATHS.gambaru.tag, times('gambaru')))}
     ${log ? `<div class="panel gold"><p class="sys-title">Completados</p>${log}</div>` : ''}`;
 }
-/** En Misiones: el sendero largo de hoy y los retos de un día que hayas empezado. */
+/** En Misiones: los senderos largos en marcha y los retos de un día empezados. */
 function pathsToday() {
   const p = paths(), t = today();
-  const row = (id, text) => `<button class="path-card solo" style="--pc:${PATHS[id].color}" data-sd="open" data-id="${id}"><span class="path-ico">${PATH_ICONS[id]}</span><span class="grow"><b>${PATHS[id].name}</b><span class="muted">${text}</span></span><span class="muted">›</span></button>`;
-  let html = longPanel(false);
-  if (p.gaman) html += row('gaman', p.gaman.date < t ? 'Cuenta qué te costó ayer' : isNight() ? 'Cuenta qué te ha costado hoy' : 'Hoy, sin quejas. Se cierra esta noche');
-  if (p.shoku?.date === t) html += row('shokunin', esc(p.shoku.task));
-  return html;
+  return p.active.map(a => longPanel(a, false)).join('') + Object.entries(p.today).map(([id, x]) => {
+    const d = dayDef(id);
+    if (!d) return '';
+    return pathCard(d, `data-sd="open" data-id="${id}"`, x.date < t ? 'Ayer: ¿cómo fue?' : d.allday ? (hourNow() >= d.hour ? '¿Cómo ha ido hoy?' : 'En marcha hoy') : x.task || dayTag(d), '', 'solo');
+  }).join('');
 }
 
 /* ======================= Eventos ======================= */
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-sd]');
   if (!el || el.disabled) return;
-  const { id, d } = el.dataset, p = paths();
+  const { id, d, k, v } = el.dataset, a = k && findLong(k);
   switch (el.dataset.sd) {
     case 'open': openPathById(id); break;
-    case 'shugyo-start': { const task = document.getElementById('sg-task').value.trim(); if (!task) { toast('Escribe tu tarea', true); break; } startLong('shugyo', task); break; }
-    case 'hara-start': startLong('hara'); break;
-    case 'shugyo': markShugyo(d); break;
-    case 'shugyo-no': if (p.active?.id === 'shugyo' && shugyoGap(p.active) >= 2) { resetShugyo(p.active); save(); render(); } break;
-    case 'hara': answerHara(d, el.dataset.v === '1'); break;
-    case 'quit': confirmModal('Abandonar sendero', 'Se pierde la cuenta actual. Tu mejor marca de Shugyo se conserva.', quitLong, 'Abandonar'); break;
-    case 'seiza-start': startSeiza(); break;
-    case 'seiza-stop': stopSeiza(); closeModal(); break;
-    case 'shoku-other': ui.shoku = (ui.shoku || 0) + 1; openShokunin(); break;
-    case 'shoku-start': p.shoku = { date: today(), task: shokuninTask() }; save(); render(); openShokunin(); break;
-    case 'shoku-done': {
-      const note = document.getElementById('sk-note').value.trim();
-      if (!note) { toast('Escribe qué detalle cuidaste', true); break; }
-      const task = shokuninTask(); p.shoku = null; ui.shoku = (ui.shoku || 0) + 1;
-      finishDayPath('shokunin', task, note); break;
-    }
-    case 'gaman-start': p.gaman = { date: today() }; save(); render(); openGaman(); break;
-    case 'gaman-yes': closeGaman(d, true); break;
-    case 'gaman-no': closeGaman(d, false); break;
+    case 'mark': if (a) setMark(a, d, v === '' ? undefined : v === '1'); break;
+    case 'ask-now': ui.askNow = k; render(); break;
+    case 'fix': ui.fixDays = ui.fixDays === k ? null : k; break;
+    case 'pause': if (a) togglePause(a); break;
+    case 'edit-long': longForm(null, k); break;
+    case 'save-long': saveLong(id, k); break;
+    case 'quit': closeModal(); confirmModal('Abandonar sendero', 'Se quita de tus senderos en marcha y se pierde su cuenta. Tu mejor marca se conserva.', () => { addEvent(`Sendero abandonado: ${a.name}`); paths().active = paths().active.filter(x => x !== a); save(); render(); }, 'Abandonar'); break;
+    case 'new-day': dayForm(); break;
+    case 'edit-day': dayForm(id); break;
+    case 'save-day': saveDay(id); break;
+    case 'reset-day': closeModal(); confirmModal('Volver al original', 'Se pierden tus cambios en este reto.', () => { delete paths().cfg[id]; save(); render(); }, 'Volver'); break;
+    case 'del-day': closeModal(); confirmModal('Eliminar reto', 'Se quita de tu lista. Las veces que lo completaste se conservan.', () => { const p = paths(); p.mine = p.mine.filter(m => m.id !== id); delete p.today[id]; save(); render(); }, 'Eliminar'); break;
+    case 'day-start': startDay(id); break;
+    case 'day-other': ui.taskShift = (ui.taskShift || 0) + 1; document.getElementById('pd-task').value = proposeTask(dayDef(id)); break;
+    case 'day-ok': finishDayPath(id, { d, text: document.getElementById('pd-task')?.value.trim(), note: vText('pd-note') }); break;
+    case 'day-no': finishDayPath(id, { d, note: vText('pd-note'), ok: false }); break;
+    case 'timer': startQuiet(id); break;
+    case 'timer-stop': stopQuiet(); closeModal(); break;
     case 'release': closeModal(); ui.tab = 'focus'; ui.tool = 'release'; render(); window.scrollTo(0, 0); break;
-    case 'gb-size': document.querySelectorAll('#gb-size .chip').forEach(x => x.classList.toggle('on', x === el)); break;
-    case 'gambaru-start': startGambaru(); break;
-    case 'gambaru-end': closeModal(); confirmModal('¿Terminado de verdad?', 'Este es el golpe final. Dalo solo si está acabado.', () => finishGambaru(id), 'Está terminado'); break;
+    case 'gambaru-save': saveGambaru(id); break;
+    case 'gambaru-edit': gambaruForm(id); break;
+    case 'gambaru-end': closeModal(); confirmModal('¿Terminado?', 'Este es el golpe final.', () => finishGambaru(id), 'Está terminado'); break;
+    case 'step': { const i = el.parentElement.querySelector('input'); i.value = Math.min(+i.max, Math.max(+i.min, (+i.value || 0) + +el.dataset.n)); break; }
+    case 'chip': {
+      const box = el.parentElement, multi = box.dataset.multi;
+      if (multi && el.classList.contains('on') && box.querySelectorAll('.on').length === 1) { toast('Deja al menos un día', true); break; }
+      if (!multi) box.querySelectorAll('.chip').forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+      const on = multi ? el.classList.toggle('on') : (el.classList.add('on'), true);
+      el.setAttribute('aria-pressed', on); break;
+    }
   }
 });
