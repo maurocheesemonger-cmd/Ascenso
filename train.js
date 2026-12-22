@@ -749,7 +749,7 @@ function ensureMuBoss() {
   S.bosses.push({ id: uid(), kind: 'muscleup', name: 'Muscle up', belief: 'No soy capaz de subir por encima de la barra', truth: 'Cada dominada me acerca. La barra se queda abajo.', hp: MU_HP, maxHp: MU_HP, evidence: [], createdAt: today(), defeatedAt: null });
   addEvent('Jefe invocado: Muscle up');
   save();
-  systemModal('NUEVO JEFE', `<div class="big">Muscle up</div><p>Se derrota a base de <b>dominadas</b>. Cada dominada que registres en Kit › Entreno le quita 1 HP.</p><p class="muted small">Tiene ${MU_HP} HP. Cuentan las de los EMOM de dominadas y las de tus tests de máximo en Pilares.</p>`, 'danger');
+  systemModal('NUEVO JEFE', `${bossArt(muBoss())}<div class="big">Muscle up</div><p>Se derrota a base de <b>dominadas</b>. Cada dominada que registres en Kit › Entreno le quita 1 HP.</p><p class="muted small">Tiene ${MU_HP} HP. Cuentan las de los EMOM de dominadas y las de tus tests de máximo en Pilares.</p>`, 'danger');
 }
 function hitMuBoss(reps, text) {
   const b = muBoss();

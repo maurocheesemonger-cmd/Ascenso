@@ -483,7 +483,6 @@ function finishGambaru(id) {
   damageBoss(b, b.hp, 'Golpe final: terminado');
   save(); render();
 }
-const gambaruKillHtml = b => `<div class="emblem big-emblem on">${PATH_ICONS.gambaru}</div><div class="big">${esc(b.name)}</div><p>Has terminado <b>${esc(b.belief)}</b>.</p><p class="muted">Te lo prometiste y lo has cumplido.</p>`;
 
 /* ======================= Pantalla ======================= */
 function openPathById(id, d) {

@@ -261,16 +261,9 @@ function gainXP(amount, attr, pts = 0, silent = false) {
   if (after.lvl > before.lvl) {
     addEvent(`Subiste al nivel ${after.lvl}`, 'up');
     const fB = formIndex(before.lvl), fA = formIndex(after.lvl);
-    const evo = fA > fB ? `<div class="evo-up">${myAvatar(after.lvl)}</div><div class="muted small">EVOLUCIÓN · NUEVA FORMA</div><div class="big">${FORMS[fA].name}</div><p class="muted">${esc(FORMS[fA].desc)}</p>` : '';
     if (fA > fB) addEvent(`Evolución: ${FORMS[fA].name}`, 'up');
-    if (rankAfter.r !== rankBefore.r) {
-      addEvent(`Nuevo rango: ${rankAfter.title}`, 'up');
-      systemModal('NUEVO RANGO', `${evo}<div class="rank-badge r-${rankAfter.r}" style="margin:10px auto">${esc(rankAfter.title)}</div><p class="muted">Has alcanzado el rango ${esc(rankAfter.title)}.</p>`);
-    } else if (evo) {
-      systemModal('EVOLUCIÓN', `${evo}<p class="muted">Nivel ${after.lvl}.</p>`);
-    } else {
-      systemModal('SUBIDA DE NIVEL', `<div class="big">Nivel ${after.lvl}</div><p class="muted">Sigue así, cazador.</p>`);
-    }
+    if (rankAfter.r !== rankBefore.r) addEvent(`Nuevo rango: ${rankAfter.title}`, 'up');
+    levelScene(before, after);
   } else if (after.lvl < before.lvl) {
     addEvent(`Bajaste al nivel ${after.lvl}`, 'down');
   }
@@ -592,6 +585,7 @@ function completeSurprise(s = todaysSurprise()) {
   addEvent(`Misión sorpresa completada: +${xp} XP`, 'up');
   const b = s.bossId && S.bosses.find(x => x.id === s.bossId && !x.defeatedAt);
   if (b) {
+    noteHit(b, b.hp, BOSS_CRIT);
     b.hp = Math.max(0, b.hp - BOSS_CRIT);
     b.evidence.unshift({ date: today(), text: `⚡ Reto sorpresa: ${s.text}`, dmg: BOSS_CRIT });
     S.stats.bossHits++;
@@ -599,8 +593,8 @@ function completeSurprise(s = todaysSurprise()) {
     if (b.hp === 0) {
       b.defeatedAt = today(); S.stats.bossKills++;
       addEvent(`Jefe derrotado: ${b.name}`, 'up');
+      bossDownScene(b, `+${XP.bossKill} XP · Espíritu +5`);
       gainXP(XP.bossKill, 'espiritu', 5, true);
-      systemModal('JEFE DERROTADO', `<div class="big">${esc(b.name)}</div><p>La creencia <i>«${esc(b.belief)}»</i> ha caído.</p><p class="xp-chip">+${XP.bossKill} XP · Espíritu +5</p>`, 'gold');
     }
   }
   save(); render();
@@ -628,6 +622,7 @@ function hitBoss(id, text) {
 /** Quita vida a un jefe, guarda el golpe en su historial y lo derrota si llega a 0. */
 function damageBoss(b, dmg, text) {
   if (!b || b.defeatedAt) return;
+  noteHit(b, b.hp, dmg);
   b.hp = Math.max(0, b.hp - dmg);
   b.evidence.unshift({ date: today(), text, dmg });
   S.stats.bossHits++;
@@ -635,15 +630,11 @@ function damageBoss(b, dmg, text) {
     b.defeatedAt = today();
     S.stats.bossKills++;
     addEvent(`Jefe derrotado: ${b.name}`, 'up');
-    closeModal();
-    if (b.kind === 'gambaru') {
-      recordPath('gambaru', today(), b.belief);
-      gainXP(XP.bossKill, 'disciplina', 5, true);
-      systemModal('JEFE DERROTADO', `${gambaruKillHtml(b)}<p class="xp-chip">+${XP.bossKill} XP · Disciplina +5</p>`, 'gold');
-      return;
-    }
-    gainXP(XP.bossKill, 'espiritu', 5, true);
-    systemModal('JEFE DERROTADO', `<div class="big">${esc(b.name)}</div><p>La creencia <i>«${esc(b.belief)}»</i> ha caído.</p><p>Tu nueva verdad: <b>${esc(b.truth || '—')}</b></p><p class="xp-chip">+${XP.bossKill} XP · Espíritu +5</p>`, 'gold');
+    if (!sceneOpen()) closeModal(); // una subida de nivel en marcha no se corta
+    const attr = b.kind === 'gambaru' ? 'disciplina' : 'espiritu';
+    if (b.kind === 'gambaru') recordPath('gambaru', today(), b.belief);
+    bossDownScene(b, `+${XP.bossKill} XP · ${ATTRS[attr].name} +5`);
+    gainXP(XP.bossKill, attr, 5, true);
   }
 }
 
@@ -777,23 +768,26 @@ function renderBosses() {
   return html;
 }
 function bossCard(b) {
+  const hit = modalOpen ? null : takeHit(b); // con una ventana encima no se vería
   return `<div class="panel ${b.defeatedAt ? '' : 'danger'} boss ${b.defeatedAt ? 'defeated' : ''}" data-act="open-boss" data-id="${b.id}">
-    ${b.kind === 'gambaru' ? '<div class="b-tag">GAMBARU · LO QUE DEJASTE A MEDIAS</div>' : ''}${b.kind === 'muscleup' ? '<div class="b-tag">JEFE FÍSICO · DOMINADAS</div>' : ''}${b.bookId ? `<div class="b-tag">LIBRO ${MENTOR_BOOKS.find(x => x.id === b.bookId)?.n || ''} · ${esc(MENTOR_BOOKS.find(x => x.id === b.bookId)?.title || '')}</div>` : ''}<div class="row between"><span class="b-name">${b.defeatedAt ? '☠ ' : ''}${esc(b.name)}</span><span class="muted small">${b.defeatedAt ? 'Derrotado' : `${b.hp}/${b.maxHp} HP`}</span></div>
+    ${bossArt(b, hit)}${b.kind === 'gambaru' ? '<div class="b-tag">GAMBARU · LO QUE DEJASTE A MEDIAS</div>' : ''}${b.kind === 'muscleup' ? '<div class="b-tag">JEFE FÍSICO · DOMINADAS</div>' : ''}${b.bookId ? `<div class="b-tag">LIBRO ${MENTOR_BOOKS.find(x => x.id === b.bookId)?.n || ''} · ${esc(MENTOR_BOOKS.find(x => x.id === b.bookId)?.title || '')}</div>` : ''}<div class="row between"><span class="b-name">${b.defeatedAt ? '☠ ' : ''}${esc(b.name)}</span><span class="muted small">${b.defeatedAt ? 'Derrotado' : `${b.hp}/${b.maxHp} HP`}</span></div>
     <div class="b-belief">«${esc(b.belief)}»</div>
-    <div class="bar hp"><i style="width:${b.hp / b.maxHp * 100}%"></i></div>
+    ${hpBar(b, hit)}
     <div class="muted small" style="margin-top:6px">${b.evidence.length} golpes registrados</div></div>`;
 }
 function openBoss(id) {
   const b = S.bosses.find(x => x.id === id);
   if (!b) return;
+  const hit = takeHit(b);
   const ev = b.evidence.slice(0, 30).map(e => `<div class="evidence"><div>${esc(e.text)}</div><div class="muted">${fmtDate(e.date)}${e.dmg ? ` · −${e.dmg} HP` : ''}</div></div>`).join('');
   openModal(`<div class="panel ${b.defeatedAt ? 'gold' : 'danger'}">
     <div class="row between"><p class="sys-title">${esc(b.name)}</p><button class="btn sm ghost" data-act="close-modal">✕</button></div>
+    ${bossArt(b, hit)}
     <p style="margin:0"><span class="muted small">${b.kind === 'gambaru' ? 'LO QUE DEJASTE A MEDIAS' : 'CREENCIA'}</span><br><i>«${esc(b.belief)}»</i></p>
     <p><span class="muted small">${b.kind === 'gambaru' ? 'ESTARÁ TERMINADO' : 'NUEVA VERDAD'}</span><br><b>${esc(b.truth || '—')}</b></p>
     ${b.kind === 'muscleup' && !b.defeatedAt ? '<p class="muted small">Jefe físico: pierde 1 HP por cada dominada que registras en Kit › Entreno (EMOM de dominadas y tests de máximo).</p>' : ''}
     ${b.bookId && !b.defeatedAt ? '<p class="muted small">Jefe del libro: pierde vida cuando sueltas emociones (Kit › Soltar), aplicas el principio del día o respondes la pregunta del Diario.</p>' : ''}
-    <div class="bar hp"><i style="width:${b.hp / b.maxHp * 100}%"></i></div>
+    ${hpBar(b, hit)}
     <div class="muted small" style="margin:4px 0 10px">${b.hp}/${b.maxHp} HP</div>
     ${b.defeatedAt ? `<p class="gold">Derrotado el ${fmtDate(b.defeatedAt)}.</p>` : `
       <label class="f">${b.kind === 'gambaru' ? 'Registrar avance' : 'Registrar golpe'}</label>
@@ -801,6 +795,7 @@ function openBoss(id) {
       <button class="btn red block" style="margin-top:8px" data-act="hit-boss" data-id="${b.id}">⚔ Atacar</button>
       ${b.kind === 'gambaru' ? `<button class="btn block" style="margin-top:10px" data-sd="gambaru-end" data-id="${b.id}">Lo he terminado</button><button class="btn ghost block" style="margin-top:10px" data-sd="gambaru-edit" data-id="${b.id}">Personalizar</button>` : ''}`}
     ${ev ? `<label class="f">Historial</label>${ev}` : ''}
+    ${canChangeArt(b) ? `<button class="btn ghost block sm" style="margin-top:14px" data-act="boss-art" data-id="${b.id}">Cambiar dibujo</button>` : ''}
     <button class="btn ghost block sm" style="margin-top:14px" data-act="delete-boss" data-id="${b.id}">Eliminar jefe</button>
   </div>`);
 }
@@ -865,6 +860,7 @@ function renderProgress() {
 function applyTheme() {
   const w = S.settings?.theme === 'winter';
   document.documentElement.classList.toggle('winter', w);
+  document.documentElement.classList.toggle('no-anim', !animOn());
   const m = document.querySelector('meta[name="theme-color"]');
   if (m) m.content = w ? '#0b1322' : '#15120e';
 }
@@ -887,6 +883,7 @@ function renderSystem() {
       <button class="btn sm" style="margin-top:10px" data-act="save-profile">Guardar perfil</button></div>
     <div class="panel"><div class="row between"><p class="sys-title">Misiones diarias</p><button class="btn sm" data-act="new-habit">＋ Añadir</button></div>${list}</div>
     ${winterPanel()}
+    ${animPanel()}
     ${surpriseSettingsPanel()}
     <div class="panel danger"><p class="sys-title">Modo Duro</p>
       <div class="row between"><span class="grow muted">Si no completas tus misiones pierdes el XP que valían y recibes una misión de castigo.</span>
@@ -2007,7 +2004,7 @@ function startMentorBook(id) {
   }
   addEvent(`Libro ${bk.n} empezado: ${bk.title}`, 'up');
   save(); render();
-  systemModal(`LIBRO ${bk.n} · JEFE ${bk.n}`, `<div class="big">${esc(bk.boss.name)}</div><p>Ha aparecido un jefe ligado a <b>${esc(bk.title)}</b>.</p><p class="muted small">Cada vez que sueltas una emoción, aplicas un principio o respondes la pregunta del día, pierde vida. Tiene ${bk.boss.hp} HP.</p>${added ? '<p class="muted small">También lo he puesto como libro actual en Lectura.</p>' : ''}`, 'danger');
+  systemModal(`LIBRO ${bk.n} · JEFE ${bk.n}`, `${bossArt(bookBoss(bk))}<div class="big">${esc(bk.boss.name)}</div><p>Ha aparecido un jefe ligado a <b>${esc(bk.title)}</b>.</p><p class="muted small">Cada vez que sueltas una emoción, aplicas un principio o respondes la pregunta del día, pierde vida. Tiene ${bk.boss.hp} HP.</p>${added ? '<p class="muted small">También lo he puesto como libro actual en Lectura.</p>' : ''}`, 'danger');
 }
 function applyPrinciple() {
   const bk = mentorBook();
@@ -2542,10 +2539,16 @@ document.addEventListener('click', e => {
     case 'save-reflection': saveReflection(document.getElementById('reflection').value); break;
     case 'new-boss': newBossModal(); break;
     case 'create-boss':
-      if (createBoss(document.getElementById('nb-belief').value, document.getElementById('nb-truth').value, document.getElementById('nb-name').value)) { save(); closeModal(); render(); }
+      if (createBoss(document.getElementById('nb-belief').value, document.getElementById('nb-truth').value, document.getElementById('nb-name').value)) {
+        save(); closeModal(); render();
+        const b = S.bosses.at(-1);
+        systemModal('NUEVO JEFE', `${bossArt(b)}<div class="big">${esc(b.name)}</div><p>«${esc(b.belief)}»</p><p class="muted small">Cada prueba que la contradiga le quita vida.</p>`, 'danger');
+      }
       else toast('Escribe la creencia', true);
       break;
     case 'open-boss': openBoss(id); break;
+    case 'boss-art': { const b = S.bosses.find(x => x.id === id); nextArt(b); save(); render(); openBoss(id); break; }
+    case 'scene-skip': skipScene(); break;
     case 'hit-boss': { const txt = document.getElementById('boss-ev').value; if (!txt.trim()) { toast('Describe tu acción', true); break; } hitBoss(id, txt); if (S.bosses.find(b => b.id === id && !b.defeatedAt)) openBoss(id); break; }
     case 'delete-boss': closeModal(); confirmModal('Eliminar jefe', 'Se borrará el jefe y su historial.', () => { S.bosses = S.bosses.filter(b => b.id !== id); save(); render(); }, 'Eliminar'); break;
     case 'new-habit': habitModal(null, el.dataset.goal || ''); break;
@@ -2602,6 +2605,7 @@ document.addEventListener('change', e => {
     save(); render();
     if (e.target.checked) toast('❄ Winter Arc activado');
   }
+  if (e.target.id === 'animmode') { S.settings.anim = e.target.checked; save(); render(); }
   if (e.target.id === 'import-file' && e.target.files[0]) importData(e.target.files[0]);
 });
 
