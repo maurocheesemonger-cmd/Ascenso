@@ -80,6 +80,54 @@ function bossDownScene(b, reward) {
 /* ---------- Ajuste en Sistema ---------- */
 function animPanel() {
   return `<div class="panel"><p class="sys-title">Animaciones</p>
-    <div class="row between"><span class="grow muted">Jefes que se mueven, golpes, subidas de nivel y nieve. Si las apagas, los dibujos se quedan quietos.</span>
+    <div class="row between"><span class="grow muted">Jefes que se mueven, golpes, subidas de nivel, XP, paisajes y nieve. Si las apagas, los dibujos se quedan quietos.</span>
     <label class="switch"><input type="checkbox" id="animmode" aria-label="Animaciones" ${animOn() ? 'checked' : ''}><span></span></label></div></div>`;
+}
+
+/* ---------- XP volando hacia la barra ---------- */
+let lastTap = null, xpFlight = null;
+// Se apunta dónde se tocó antes de que la pantalla se repinte.
+document.addEventListener('click', e => {
+  const box = e.target.closest?.('.mission-card, .mission, .panel');
+  lastTap = box ? { at: Date.now(), x: e.clientX, y: e.clientY, box: box.matches('.panel') ? null : box.getBoundingClientRect() } : null;
+}, true);
+const motionOk = () => animOn() && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** La llama gainXP. Junta las ganancias de un mismo toque y sale cuando la pantalla ya está repintada. */
+function flyXP(before, after) {
+  if (ui.tab !== 'missions' || !lastTap || Date.now() - lastTap.at > 400 || !motionOk()) return;
+  if (xpFlight) { xpFlight.after = after; return; }
+  xpFlight = { before, after, tap: lastTap };
+  requestAnimationFrame(() => { const f = xpFlight; xpFlight = null; if (!modalOpen && f.after.lvl === f.before.lvl) launchXP(f); });
+}
+function launchXP({ before, after, tap }) {
+  document.querySelector('.xp-fx')?.remove();
+  const fx = document.createElement('div');
+  fx.className = 'xp-fx';
+  fx.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(fx);
+  if (tap.box) fx.innerHTML = `<div class="xp-sweep" style="left:${tap.box.left}px;top:${tap.box.top}px;width:${tap.box.width}px;height:${tap.box.height}px"></div>`;
+  const seg = i => Math.floor(i.cur / i.need * 12);
+  // Si la barra no se ve porque has bajado, aparece una pequeña arriba.
+  let bar = document.querySelector('.hero .segbar');
+  if (!bar || bar.getBoundingClientRect().top < 0 || bar.getBoundingClientRect().bottom > innerHeight - 90) {
+    fx.insertAdjacentHTML('beforeend', `<div class="xp-hud"><b>LV ${after.lvl}</b><div class="segbar">${Array.from({ length: 12 }, (_, i) => `<i class="${i < seg(after) ? 'on' : ''}"></i>`).join('')}</div></div>`);
+    bar = fx.querySelector('.segbar');
+  }
+  const cells = [...bar.children], from = seg(before), to = seg(after);
+  const r = cells[Math.min(11, to)].getBoundingClientRect(), tx = r.left + r.width / 2, ty = r.top + r.height / 2;
+  for (let i = 0; i < 9; i++) {
+    const s = document.createElement('i');
+    s.className = 'xp-spark';
+    fx.appendChild(s);
+    const a = i / 9 * 6.28, bx = tap.x + Math.cos(a) * 34, by = tap.y + Math.sin(a) * 26;
+    s.animate([
+      { transform: `translate(${tap.x}px,${tap.y}px) scale(.4)`, opacity: 1 },
+      { transform: `translate(${bx}px,${by}px) scale(1.3)`, opacity: 1, offset: .3, easing: 'cubic-bezier(.5,0,.8,.5)' },
+      { transform: `translate(${tx}px,${ty}px) scale(.6)`, opacity: 1 },
+    ], { duration: 620, delay: i * 28, easing: 'ease-out', fill: 'backwards' }).onfinish = () => s.remove();
+  }
+  bar.style.setProperty('--wait', '.62s');
+  bar.classList.add('gain');
+  cells.slice(from, to).forEach(c => c.classList.add('fresh'));
+  setTimeout(() => fx.remove(), 1900);
 }

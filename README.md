@@ -10,7 +10,7 @@ Web estática (HTML + CSS + JS, sin compilación). Se publica con GitHub Pages d
 3. Ábrela siempre desde el icono: los datos viven en la app instalada.
 
 ## Ilustraciones y animaciones
-Los jefes se dibujan con código en `jefes.js` y las escenas (golpes, derrotas, subidas de nivel) están en `fx.js`. Se apagan en Sistema → Animaciones.
+Los jefes se dibujan con código en `jefes.js` y las escenas (golpes, derrotas, subidas de nivel, XP) están en `fx.js`. Los fondos de Senderos, en `paisajes.js`. Se apagan en Sistema → Animaciones.
 
 ## Copias de seguridad
 Sistema → Exportar. Guarda el `.json` en Archivos o iCloud.
