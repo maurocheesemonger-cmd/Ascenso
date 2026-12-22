@@ -363,7 +363,7 @@ select.input { -webkit-appearance: none; appearance: none; background-image: lin
 .cmp small { font-family: var(--mono); font-size: 10px; color: var(--muted); }
 
 /* ---------- Kit de herramientas ---------- */
-.tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+.tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
 .tool {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 4px 10px;
   background: var(--card); color: var(--muted); border: 2px solid var(--ink); border-top: 4px solid var(--tc);
@@ -700,3 +700,35 @@ html.winter .panel.yd { border-left-color: var(--amber); }
 .rl-row .btn { flex: none; min-height: 40px; }
 .rl-cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rl-ask { margin-top: 12px; padding: 12px; background: var(--card2); border: 2px solid var(--ink); border-left: 6px solid var(--orange); border-radius: 3px; }
+
+/* ---------- Senderos ---------- */
+.path-svg { width: 1.35em; height: 1.35em; display: block; }
+.emblem .path-svg { width: 60%; height: 60%; }
+.tool .path-svg { width: 22px; height: 22px; }
+.path-panel { border-left: 6px solid var(--pc); }
+.path-panel .sys-title { color: var(--pc); }
+.path-panel .mini-bar i { background: var(--pc); }
+.path-num { font-family: var(--display); font-size: 24px; line-height: 1; margin-bottom: 12px; }
+.path-num small { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.path-ico { flex: none; width: 46px; height: 46px; display: grid; place-items: center; background: var(--pc); color: var(--ink); border: 2px solid var(--ink); border-radius: 3px; }
+.path-ico .path-svg { width: 30px; height: 30px; }
+.path-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px; margin-bottom: 10px; background: var(--card2); color: var(--text); border: 2px solid var(--ink); border-radius: 3px; box-shadow: 3px 3px 0 var(--ink); cursor: pointer; }
+.path-card:last-child { margin-bottom: 0; }
+.path-card.solo { margin-bottom: 16px; background: var(--card); }
+.path-card:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.path-card b { display: block; font-family: var(--display); font-weight: 400; font-size: 16px; line-height: 1.2; }
+.path-card .grow .muted { display: block; margin-top: 2px; }
+.path-st { flex: none; font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--pc); }
+.path-how { margin: 14px 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+.path-how li { margin-bottom: 6px; }
+.path-how li::marker { color: var(--pc); }
+.path-task { font-family: var(--display); font-size: 17px; line-height: 1.25; padding: 12px; background: var(--card2); border: 2px solid var(--ink); border-radius: 3px; }
+.path-task small { display: block; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.path-mission { width: 100%; text-align: left; color: inherit; }
+.path-mission .m-name, .path-mission .m-meta { display: block; }
+.path-cells { display: grid; gap: 3px; margin-bottom: 14px; }
+.path-cells.n100 { grid-template-columns: repeat(20, 1fr); }
+.path-cells.n30 { grid-template-columns: repeat(10, 1fr); }
+.path-cells i { height: 11px; background: var(--line); }
+.path-cells i.on { background: var(--pc); }
+.link-btn { background: none; border: 0; padding: 6px 0; font-family: var(--mono); font-size: 11px; color: var(--muted); text-decoration: underline; cursor: pointer; }
