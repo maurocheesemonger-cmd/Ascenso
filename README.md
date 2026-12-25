@@ -15,5 +15,8 @@ Los jefes se dibujan con código en `jefes.js` y las escenas (golpes, derrotas, 
 ## Arcos de estación
 Winter, Spring, Summer y Autumn Arc se eligen en Sistema → Arcos. Las fechas de cada estación en España se calculan en `arcos.js` y, al cambiar, sale un aviso en Misiones. Los tonos están en `styles.css`.
 
+## Libros del mentor
+Cada libro está en `MENTOR_BOOKS` (`app.js`) con sus principios, preguntas, ejercicio del Kit y jefe; el dibujo del jefe va en `jefes.js`. Solo hay uno activo: los demás quedan en pausa con su vida y su página.
+
 ## Copias de seguridad
 Sistema → Exportar. Guarda el `.json` en Archivos o iCloud.

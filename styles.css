@@ -383,6 +383,7 @@ select.input { -webkit-appearance: none; appearance: none; background-image: lin
 
 /* ---------- Kit de herramientas ---------- */
 .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+.tool:last-child:nth-child(3n+1) { grid-column: 1 / -1; }
 .tool {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 4px 10px;
   background: var(--card); color: var(--muted); border: 2px solid var(--ink); border-top: 4px solid var(--tc);
