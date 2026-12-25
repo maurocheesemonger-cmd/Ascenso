@@ -266,7 +266,7 @@ function gainXP(amount, attr, pts = 0, silent = false) {
     levelScene(before, after);
   } else if (after.lvl < before.lvl) {
     addEvent(`Bajaste al nivel ${after.lvl}`, 'down');
-  }
+  } else if (amount > 0) flyXP(before, after);
 }
 
 /* ======================= Protagonista ======================= */

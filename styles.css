@@ -845,3 +845,45 @@ html.winter .cine-truth { background: linear-gradient(180deg, #1f2c40, var(--car
 html.no-anim :is(.snow i, .avatar-svg *, .boss-art *, .bar.hp > i, .cine, .cine *, .modal, .modal-bg, .toast),
 html.no-anim .cine *::after, .cine.skip *, .cine.skip *::after { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .boss-art *, .bar.hp > i, .cine, .cine *, .cine *::after { animation: none !important; } }
+
+/* ---------- Fondos de Senderos (paisajes.js) ---------- */
+.path-scene { height: 120px; margin: 0 0 14px; overflow: hidden; border: 2px solid var(--ink); border-radius: 3px; content-visibility: auto; }
+.path-scene svg { display: block; width: 100%; height: 100%; }
+.path-panel > .path-scene:first-child { margin: -16px -14px 14px; border-width: 0 0 2px; border-radius: 0; }
+.ps-mist { animation: psmist 14s ease-in-out infinite; }
+.ps-petal > * { animation: pspetal 9s linear infinite; }
+.ps-fly > * { animation: psfly 6s ease-in-out infinite; }
+.ps-rain > * { animation: psrain .9s linear infinite; opacity: .55; }
+.ps-steam > * { animation: pssteam 4s ease-in-out infinite; } .ps-steam > :nth-child(2) { animation-delay: -1.4s; } .ps-steam > :nth-child(3) { animation-delay: -2.6s; }
+.ps-lamp { animation: pslamp 3.5s ease-in-out infinite; }
+.ps-sway { animation: pssway 6s ease-in-out infinite; }
+.ps-flag { animation: psflag 2.4s ease-in-out infinite; transform-origin: 186px 21px; }
+.ps-plane { animation: psplane 5s ease-in-out infinite; }
+.ps-key { animation: pskey 4s ease-in-out infinite; }
+@keyframes psmist { 50% { transform: translateX(34px); opacity: .6; } }
+@keyframes pspetal { from { transform: translate(24px, -40px); opacity: 0; } 20%, 75% { opacity: .9; } to { transform: translate(-60px, 60px); opacity: 0; } }
+@keyframes psfly { 0%, 100% { opacity: .1; } 50% { opacity: .9; transform: translate(5px, -9px); } }
+@keyframes psrain { from { transform: translate(9px, -34px); } to { transform: translate(-9px, 34px); } }
+@keyframes pssteam { 0%, 100% { opacity: .2; transform: translateY(4px); } 50% { opacity: 1; transform: translateY(-3px); } }
+@keyframes pslamp { 50% { opacity: .65; } }
+@keyframes pssway { 50% { transform: rotate(1.3deg); } }
+@keyframes psflag { 50% { transform: scaleX(.75); } }
+@keyframes psplane { 0%, 100% { transform: translateX(-10px); } 50% { transform: translateX(12px); } }
+@keyframes pskey { 50% { transform: translateY(5px); } }
+
+/* ---------- XP volando a la barra (fx.js) ---------- */
+.xp-fx { position: fixed; inset: 0; z-index: 45; pointer-events: none; overflow: hidden; }
+.xp-spark { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; background: var(--amber); border: 2px solid var(--ink); }
+.xp-sweep { position: absolute; border-radius: 3px; background: linear-gradient(100deg, transparent 20%, #fff3d6 50%, transparent 80%) no-repeat; background-size: 60% 100%; opacity: 0; animation: xpsweep .5s ease-out; }
+.xp-hud { position: absolute; top: calc(var(--safe-t) + 58px); left: 50%; width: 230px; margin-left: -115px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--card); border: 2px solid var(--ink); border-radius: 3px; box-shadow: 3px 3px 0 var(--ink); animation: xphud 1.9s both; }
+.xp-hud b { flex: none; font-family: var(--display); font-weight: 400; font-size: 15px; color: var(--amber); }
+.xp-hud .segbar { flex: 1; margin: 0; }
+.segbar.gain { animation: xpbump .3s var(--wait) ease-out; }
+.segbar i.fresh { animation: xpfresh .6s var(--wait) ease-out backwards; }
+@keyframes xpsweep { from { opacity: .85; background-position: -60% 0; } to { opacity: 0; background-position: 160% 0; } }
+@keyframes xphud { 0% { opacity: 0; transform: translateY(-16px); } 10%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-10px); } }
+@keyframes xpbump { 40% { transform: scale(1.03, 1.5); filter: brightness(1.5); } }
+@keyframes xpfresh { from { background: var(--line); } 35% { background: #fff3d6; } }
+
+html.no-anim .path-scene * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .path-scene * { animation: none !important; } }

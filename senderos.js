@@ -206,7 +206,7 @@ function finishLong(a) {
   const p = paths(), pts = 10, xp = Math.min(1000, a.days * PATHS[a.id].xpDay);
   p.active = p.active.filter(x => x !== a);
   const text = `${a.days} días: ${a.task}`;
-  systemModal('SENDERO COMPLETADO', `<div class="emblem big-emblem on">${icon(a.icon)}</div><div class="big">${esc(a.name)}</div><p>${esc(text)}</p><p class="xp-chip">+${xp} XP · ${ATTRS[a.attr].name} +${pts}</p>`, 'gold');
+  systemModal('SENDERO COMPLETADO', `${pathScene(a.icon, 1)}<div class="big">${esc(a.name)}</div><p>${esc(text)}</p><p class="xp-chip">+${xp} XP · ${ATTRS[a.attr].name} +${pts}</p>`, 'gold');
   recordPath(a.id, today(), text, '', a.name);
   gainXP(xp, a.attr, pts, true);
   save(); render();
@@ -239,7 +239,7 @@ function longPanel(a, full) {
       <p class="muted small">${a.rule === 'zero' ? 'Si fallas, vuelve a cero' : 'Si fallas, no pierdes nada'} · Mejor marca: ${Math.max(paths().best[a.id] || 0, n)}</p>
       <div class="row"><button class="btn ghost grow" data-sd="edit-long" ${k}>Personalizar</button>${isPaused(a) || PATHS[a.id].fixedRule ? '' : `<button class="btn ghost grow" data-sd="pause" ${k}>Pausar</button>`}</div>`;
   }
-  return `<div class="panel path-panel" style="--pc:${ATTR_COLOR[a.attr]}"><div class="row between"><p class="sys-title">${esc(a.name)}</p><b class="path-num" aria-label="${n} de ${a.days} días">${n}<small>/${a.days}</small></b></div>
+  return `<div class="panel path-panel" style="--pc:${ATTR_COLOR[a.attr]}">${full ? pathScene(a.icon, n / a.days) : ''}<div class="row between"><p class="sys-title">${esc(a.name)}</p><b class="path-num" aria-label="${n} de ${a.days} días">${n}<small>/${a.days}</small></b></div>
     ${cells}${longToday(a)}${extra}</div>`;
 }
 function togglePause(a) {
@@ -267,7 +267,7 @@ const howList = lines => lines?.length ? `<ul class="path-how">${lines.map(x => 
 function pathModal(d, title, body, keep) {
   openModal(`<div class="panel path-panel ${keep ? 'keep-open' : ''}" style="--pc:${ATTR_COLOR[d.attr]}"><div class="row between"><p class="sys-title">${title}</p><button class="btn ghost path-x" data-act="close-modal" aria-label="Cerrar">✕</button></div>${body}</div>`);
 }
-const pathHead = d => `<div class="row path-head"><span class="path-ico">${icon(d.icon)}</span><div class="grow"><div class="book-title">${esc(d.name || 'Sendero propio')}</div><div class="muted">${esc(d.kind === 'day' ? dayTag(d) : d.tag || '')}</div></div></div>`;
+const pathHead = d => `${pathScene(d.icon)}<div class="row path-head"><span class="path-ico">${icon(d.icon)}</span><div class="grow"><div class="book-title">${esc(d.name || 'Sendero propio')}</div><div class="muted">${esc(d.kind === 'day' ? dayTag(d) : d.tag || '')}</div></div></div>`;
 
 /** Empezar un sendero largo (id) o cambiar uno en marcha (key). */
 function longForm(id, key) {
@@ -382,7 +382,7 @@ function finishDayPath(id, { d = today(), text, note = '', ok = true } = {}) {
   text ||= def.tag || def.name;
   const fresh = recordPath(id, d, text, def.diary ? '' : note);
   const xp = sp ? sp.xp : fresh ? def.xp : 0;
-  systemModal('RETO COMPLETADO', `<div class="emblem big-emblem on">${icon(def.icon)}</div><div class="big">${esc(def.name)}</div><p>${esc(text)}</p>${xp ? `<p class="xp-chip">+${xp} XP · ${ATTRS[def.attr].name}</p>` : ''}${release}`, 'gold');
+  systemModal('RETO COMPLETADO', `${pathScene(def.icon)}<div class="big">${esc(def.name)}</div><p>${esc(text)}</p>${xp ? `<p class="xp-chip">+${xp} XP · ${ATTRS[def.attr].name}</p>` : ''}${release}`, 'gold');
   if (sp) { completeSurprise(sp); return; }
   if (fresh) gainXP(def.xp, def.attr, 2, true);
   save(); render();
@@ -401,7 +401,7 @@ function startQuiet(id) {
   const d = dayDef(id);
   unlockAudio(); beep(1);
   quiet = { id, ms: d.min * 60000, strict: d.strict, startAt: Date.now(), lastTick: Date.now(), tries: 1, away: false };
-  openModal(`<div class="panel path-panel" style="--pc:${ATTR_COLOR[d.attr]}"><p class="sys-title">${esc(d.name)}</p><div class="sys-banner">
+  openModal(`<div class="panel path-panel" style="--pc:${ATTR_COLOR[d.attr]}">${pathScene(d.icon)}<p class="sys-title">${esc(d.name)}</p><div class="sys-banner">
     <div class="ring-wrap"><svg viewBox="0 0 200 200" class="ring" aria-hidden="true"><circle cx="100" cy="100" r="88" class="ring-bg"/><circle cx="100" cy="100" r="88" class="ring-fg" style="stroke:var(--pc)" id="sz-ring" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}"/></svg>
     <div class="ring-time" id="sz-time" role="timer">${mmss(quiet.ms)}</div></div>
     <p class="muted" id="sz-msg" role="status">Suena una campana al terminar.</p>
