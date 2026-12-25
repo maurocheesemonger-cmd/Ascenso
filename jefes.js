@@ -66,6 +66,33 @@ const BOSS_ART = {
       + `<path d="M154 134C154 122 166 122 166 134" fill="none" stroke="#b9c7b4" stroke-width="3.5"/>`
       + both(piece(u, curve([[18, 156], [30, 144], [50, 146], [60, 160], [58, 178], [44, 190], [22, 186]]), '#24322f', '#89aa9b')),
   },
+  // Guardián con cabeza de manómetro: la aguja se queda en el 40 y su mano manda parar.
+  cuarenta: {
+    sky: ['#141013', '#4a1f1c', '#a5502f'], sun: [160, 78, 66, '#f0a45e', .6], glow: '#ff9a5a', at: [160, 160], drift: 'up',
+    back: () => ridge([[0, 142], [34, 118], [58, 134], [96, 92], [124, 122], [160, 70], [200, 124], [232, 96], [264, 132], [292, 112], [320, 138]], '#331817')
+      + '<path d="M0 156H320V204H0Z" fill="#1c1011"/><path d="M150 156H170L214 204H106Z" fill="#2c1a18"/>',
+    body: u => {
+      const dial = (deg, rad) => [160 + Math.cos(deg * Math.PI / 180) * rad, 74 + Math.sin(deg * Math.PI / 180) * rad];
+      const arc = (a, b, rad) => { const [x1, y1] = dial(a, rad), [x2, y2] = dial(b, rad); return `M${n1(x1)} ${n1(y1)}A${rad} ${rad} 0 0 1 ${n1(x2)} ${n1(y2)}`; };
+      const ticks = Array.from({ length: 11 }, (_, i) => { const a = 180 + i * 18, [x1, y1] = dial(a, 31), [x2, y2] = dial(a, i % 2 ? 27 : 24); return `M${n1(x1)} ${n1(y1)}L${n1(x2)} ${n1(y2)}`; }).join('');
+      const [nx, ny] = dial(252, 29);
+      return piece(u, curve(mirror([[146, 104], [112, 108], [78, 118], [60, 146], [54, 206]])), '#241a1d', '#c98a68', {
+          inner: both('<path d="M84 124L128 114L146 206H72Z" fill="#33262a"/><path d="M62 150L84 142L86 206H58Z" fill="#1a1215"/>') + '<path d="M160 108V206" stroke="#120c0e" stroke-width="4"/>' })
+        + both(piece(u, 'M62 116L96 104L112 114L104 130L66 138Z', '#4a3a3c', '#e0a27c', { inner: '<path d="M70 122L100 111M72 131L104 120" stroke="#2c2023" stroke-width="3"/>' }))
+        + piece(u, 'M142 100H178V118H142Z', '#33262a', '#c98a68', { hatch: false })
+        + `<circle cx="160" cy="74" r="43" fill="#c98a68" stroke="#070605" stroke-width="2.5"/><circle cx="160" cy="74" r="39" fill="#3a2a2c" stroke="#070605" stroke-width="2"/><circle cx="160" cy="74" r="35" fill="#efe0c0" stroke="#070605" stroke-width="2"/>`
+        + `<path d="${arc(180, 252, 29)}" fill="none" stroke="#5f8f84" stroke-width="7"/><path d="${arc(252, 360, 29)}" fill="none" stroke="#b8402f" stroke-width="7"/><path d="${ticks}" stroke="#070605" stroke-width="1.8"/>`
+        + `<path d="M126 78H194A35 35 0 0 1 126 78Z" fill="#171012"/>` + eyes(u, 13, 87, 9, 5, '#ff9a5a')
+        + `<path d="M160 74L${n1(nx)} ${n1(ny)}" stroke="#070605" stroke-width="5" stroke-linecap="round"/><path d="M160 74L${n1(nx)} ${n1(ny)}" stroke="#b8402f" stroke-width="2" stroke-linecap="round"/><circle cx="160" cy="74" r="5" fill="#c98a68" stroke="#070605" stroke-width="2"/>`
+        + both('<path d="M124 48L130 42M118 74H112" stroke="#070605" stroke-width="4"/>')
+        // barrera
+        + `<path d="M176 140L318 118V132L178 154Z" fill="#efe0c0" stroke="#070605" stroke-width="2.5"/><path d="M196 137L214 134L222 147L204 150ZM236 131L254 128L262 141L244 144ZM276 125L294 122L302 135L284 138Z" fill="#b8402f"/>`
+        + piece(u, curve([[214, 132], [230, 126], [246, 130], [250, 146], [240, 156], [222, 154], [212, 146]]), '#4a3a3c', '#e0a27c', { inner: '<path d="M222 126V146M232 126V146M242 128V146" stroke="#2c2023" stroke-width="2.4"/>', hatch: false })
+        // mano que manda parar
+        + piece(u, curve([[60, 200], [50, 172], [54, 150], [84, 150], [92, 172], [92, 200]]), '#33262a', '#c98a68')
+        + piece(u, 'M42 154L36 118Q36 111 42 111Q47 111 48 118L52 134L50 104Q50 97 56 97Q62 97 63 104L65 132L67 100Q67 93 73 93Q79 93 79 100L78 132L83 106Q85 99 90 101Q96 103 94 110L89 140L98 130Q104 126 107 130Q110 134 106 139L92 158Q86 166 74 166H56Q46 166 42 154Z', '#4a3a3c', '#e0a27c', { dx: -2, dy: 2, inner: '<path d="M52 142Q66 136 84 142M54 152Q68 147 82 154" stroke="#2c2023" stroke-width="2.4" fill="none"/>', hatch: false });
+    },
+  },
   muscle: {
     sky: ['#2a1420', '#7c3327', '#dd8a45'], sun: [160, 96, 74, '#f7c877', .85], glow: '#ffd27a', at: [160, 128], drift: 'up',
     back: () => ridge([[0, 160], [30, 150], [44, 158], [70, 132], [92, 154], [130, 150], [190, 152], [228, 134], [252, 156], [286, 144], [320, 160]], '#5a2622'),
@@ -190,12 +217,14 @@ const BOSS_ART = {
 };
 const BELIEF_ARTS = ['saboteador', 'duda', 'miedo', 'excusa', 'pasado', 'nopuedo', 'comodidad', 'juez']; // mismo orden que BOSS_NAMES
 
+const BOOK_ARTS = { 'dejar-ir': 'lastre', 'no-me-puedes-lastimar': 'cuarenta' }; // libros del mentor (app.js)
+
 /** Qué dibujo le toca: el elegido, el de su tipo, el de su nombre o uno fijo según su id. */
 function artKey(b) {
   if (b.art && BOSS_ART[b.art]) return b.art;
   if (b.kind === 'muscleup') return 'muscle';
   if (b.kind === 'gambaru') return 'inacabado';
-  if (b.bookId) return 'lastre';
+  if (b.bookId) return BOOK_ARTS[b.bookId] || 'lastre';
   const i = BOSS_NAMES.indexOf(b.name);
   if (i >= 0) return BELIEF_ARTS[i];
   let h = 0;
