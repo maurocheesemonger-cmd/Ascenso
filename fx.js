@@ -81,7 +81,7 @@ function bossDownScene(b, reward) {
 /* ---------- Ajuste en Sistema ---------- */
 function animPanel() {
   return `<div class="panel"><p class="sys-title">Animaciones</p>
-    <div class="row between"><span class="grow muted">Jefes que se mueven, golpes, subidas de nivel, XP, paisajes y nieve. Si las apagas, los dibujos se quedan quietos.</span>
+    <div class="row between"><span class="grow muted">Jefes que se mueven, golpes, subidas de nivel, XP, paisajes y lo que cae en cada arco. Si las apagas, los dibujos se quedan quietos.</span>
     <label class="switch"><input type="checkbox" id="animmode" aria-label="Animaciones" ${animOn() ? 'checked' : ''}><span></span></label></div></div>`;
 }
 
