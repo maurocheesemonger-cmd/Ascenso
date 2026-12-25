@@ -1,4 +1,4 @@
-const CACHE = 'ascenso-v34';
+const CACHE = 'ascenso-v36';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './train.js', './ritual.js', './senderos.js', './jefes.js', './fx.js', './paisajes.js', './arcos.js', './manifest.webmanifest',
   './fonts/archivo-black.woff2', './fonts/space-mono.woff2', './fonts/space-mono-bold.woff2', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './img/prota.jpg', './img/prota-10.jpg', './img/prota-20.jpg', './img/prota-30.jpg', './img/prota-40.jpg', './img/prota-5.jpg', './img/prota-15.jpg', './img/prota-25.jpg', './img/prota-35.jpg', './img/prota-45.jpg'];
 self.addEventListener('install', e => {

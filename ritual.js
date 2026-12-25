@@ -259,7 +259,7 @@ function seasonPanel() {
 
 /* ======================= Borradores ======================= */
 // Al repintar la pantalla, lo que se estaba escribiendo en estos campos se conserva.
-const DRAFT_IDS = ['reflection', 'j-text', 'p-name', 'p-goal', 'b-title', 'b-author', 'b-total'];
+const DRAFT_IDS = ['reflection', 'j-text', 'p-name', 'p-goal', 'b-title', 'b-author', 'b-total', 'face-what'];
 function takeDrafts() {
   const out = [];
   for (const id of DRAFT_IDS) {
