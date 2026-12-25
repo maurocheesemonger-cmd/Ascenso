@@ -13,7 +13,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="styles.css">
-<script>try { if (JSON.parse(localStorage.getItem('ascenso.v1')).settings.theme === 'winter') document.documentElement.classList.add('winter'); } catch (e) {}</script>
+<script>try { const t = JSON.parse(localStorage.getItem('ascenso.v1')).settings.theme; if (t) document.documentElement.classList.add('arc', t); } catch (e) {}</script>
 </head>
 <body>
 <div class="snow" aria-hidden="true"><i></i><i></i></div>
@@ -34,6 +34,7 @@
 <script src="senderos.js"></script>
 <script src="jefes.js"></script>
 <script src="paisajes.js"></script>
+<script src="arcos.js"></script>
 <script src="fx.js"></script>
 <script src="app.js"></script>
 </body>

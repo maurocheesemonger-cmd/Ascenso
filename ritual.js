@@ -172,8 +172,10 @@ function reportPanel() {
   if (!R) return '';
   return `<button class="goal-banner" data-rt="report"><span>▤</span><span class="grow"><small>Informe semanal</small><b>${weekLabel(ws)}</b></span><span class="gb-pct">${pct100(R.all.pct)}%</span></button>`;
 }
-/** Un único aviso a la vez en Misiones: fin de programa, informe nuevo o copia pendiente. */
+/** Un único aviso a la vez en Misiones: estación nueva, fin de programa, informe nuevo o copia pendiente. */
 function noticeBanner() {
+  const arc = arcNotice();
+  if (arc) return arc;
   if (programDay() > PROGRAM_DAYS && !S.settings.seasonNoticeOff) return `<div class="notice"><button class="goal-banner" data-rt="season"><span>▲</span><span class="grow"><small>66 días completados</small><b>Empezar otra temporada</b></span><span>›</span></button><button class="notice-x" data-rt="season-off" aria-label="Ocultar aviso">✕</button></div>`;
   if (reportWaiting()) return `<button class="goal-banner" data-rt="report"><span>▤</span><span class="grow"><small>Nuevo</small><b>Tu informe de la semana</b></span><span>›</span></button>`;
   const age = backupAge(), snoozed = S.settings.backupSnooze && S.settings.backupSnooze > today();

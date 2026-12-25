@@ -560,27 +560,20 @@ input[type=range] { accent-color: var(--teal); height: 28px; }
 #app a { color: var(--teal); }
 .step .check[data-tr=ms] { cursor: pointer; border-color: var(--amber); }
 
-/* ======================= Tema Winter Arc (opcional, se activa en Sistema) =======================
-   Noche polar: azul marino profundo, blancos fríos, acentos hielo y aurora. Mismo carácter lofi
-   (grano, bordes duros, sombras planas) pero en frío. Todo se aplica con la clase html.winter. */
+/* ======================= Arcos de estación (opcionales, se eligen en Sistema; ver arcos.js) =======================
+   Mismo carácter lofi (grano, bordes duros, sombras planas) con la luz de cada estación.
+   <html> lleva dos clases: "arc" (reglas comunes, abajo) y la del arco, que solo define sus tonos, su cielo y lo que cae.
+   Para otro arco: copiar un bloque de tonos y añadirlo a ARCS en arcos.js. */
+
+/* Winter Arc · noche polar: azul marino, blancos fríos, hielo y aurora */
 html.winter {
-  --bg: #0b1322;
-  --card: #132036;
-  --card2: #1b2b45;
-  --ink: #040810;
-  --line: #2a3d5c;
-  --text: #f1f6fc;
-  --muted: #93a8c4;
-  --amber: #cfe8fb;   /* acento principal: blanco hielo */
-  --orange: #6fb4ec;  /* azul glaciar */
-  --teal: #7fe3c6;    /* verde aurora */
-  --rose: #c7a6ee;    /* lila aurora */
-  --violet: #a8a0f0;
-  --moss: #8fdcb4;
-  --good: #8fdcb4;
-  --bad: #f2828e;
-  --gold: #f4ecc8;
-  --purple: #a8a0f0;
+  --bg: #0b1322; --card: #132036; --card2: #1b2b45; --ink: #040810; --line: #2a3d5c; --text: #f1f6fc;
+  --muted: #93a8c4; --amber: #cfe8fb; --orange: #6fb4ec; --teal: #7fe3c6; --rose: #c7a6ee; --violet: #a8a0f0;
+  --moss: #8fdcb4; --good: #8fdcb4; --bad: #f2828e; --gold: #f4ecc8; --purple: #a8a0f0;
+  --t-bad: #2a1c2b; --t-gold: #1f2c40; --t-violet: #1f2042; --t-fire: #1d3150; --t-teal: #133230; --t-teal2: #1d4a45;
+  --fire: #bfe2ff; --bad-text: #f6c0c8; --empty: #24344f; --done: #0f1a2c; --field: #0a1220; --dim: #5d7392;
+  --deep: #070d18; --cell: #1a2740; --cell0: #4a2438; --cell1: #24446a; --cell2: #3b7fb0; --on: #213654;
+  --halo: #24406a;
 }
 html.winter body {
   background:
@@ -590,12 +583,9 @@ html.winter body {
     linear-gradient(180deg, #0f1a2e, #0b1322 45%, #080e1a);
   background-attachment: fixed;
 }
-html.winter body::after { opacity: .14; }
-/* nieve: dos capas de copos que caen despacio (se desactiva si el iPhone pide menos movimiento) */
-.snow { display: none; }
-html.winter .snow { display: block; position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+html.arc .snow i { position: absolute; }
 html.winter .snow i {
-  position: absolute; inset: 0; background-repeat: repeat;
+  inset: 0;
   background-image:
     radial-gradient(2px 2px at 20px 30px, rgba(255,255,255,.75), transparent 60%),
     radial-gradient(1.2px 1.2px at 90px 110px, rgba(255,255,255,.55), transparent 60%),
@@ -606,69 +596,142 @@ html.winter .snow i {
 html.winter .snow i + i { background-size: 320px 320px; animation: snowfall2 38s linear infinite; opacity: .55; filter: blur(.6px); }
 @keyframes snowfall1 { from { background-position: 0 0; } to { background-position: 40px 200px; } }
 @keyframes snowfall2 { from { background-position: 0 0; } to { background-position: -30px 320px; } }
-@media (prefers-reduced-motion: reduce) { html.winter .snow i { animation: none; } }
-html.winter #app { position: relative; z-index: 2; }
 
-/* colores fijos del tema base pasados a frío */
-html.winter .panel.danger { background: linear-gradient(180deg, #2a1c2b, var(--card)); }
-html.winter .panel.gold { background: linear-gradient(180deg, #1f2c40, var(--card)); }
-html.winter .panel.purple { background: linear-gradient(180deg, #1f2042, var(--card)); }
-html.winter .panel.hero {
+/* Spring Arc · cerezos de madrugada: verde bosque, rosa pétalo y brotes */
+html.spring {
+  --bg: #0f1a17; --card: #182823; --card2: #21352e; --ink: #050a08; --line: #35504a; --text: #f6f3ec;
+  --muted: #9db5a8; --amber: #f9c9d6; --orange: #ee87a7; --teal: #94d9b0; --rose: #f0a0c0; --violet: #c9b0ee;
+  --moss: #a9d977; --good: #a9d977; --bad: #ff7f7a; --gold: #f4dc8c; --purple: #c9b0ee;
+  --t-bad: #33202a; --t-gold: #2b3222; --t-violet: #2a2a3a; --t-fire: #3f2632; --t-teal: #1c3a32; --t-teal2: #2a5548;
+  --fire: #ffc3d4; --bad-text: #ffc9c6; --empty: #30463e; --done: #13201c; --field: #0c1512; --dim: #6f8f81;
+  --deep: #0a1310; --cell: #20332c; --cell0: #4d2830; --cell1: #36583a; --cell2: #6d9c56; --on: #37413a;
+  --halo: #3d5a4c;
+}
+html.spring body {
+  background:
+    radial-gradient(ellipse 80% 34% at 76% -4%, rgba(240, 160, 192, 0.30), transparent 70%),
+    radial-gradient(ellipse 60% 28% at 12% 4%, rgba(148, 217, 176, 0.20), transparent 70%),
+    radial-gradient(ellipse 100% 40% at 50% 112%, rgba(249, 201, 214, 0.10), transparent 70%),
+    linear-gradient(180deg, #15241f, #0f1a17 45%, #0b1310);
+  background-attachment: fixed;
+}
+html.spring .snow i { inset: -480px -240px 0 0; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='480'%3E%3Cdefs%3E%3Cpath id='p' d='M0 0C-7 -6 -5 -15 -1.5 -16L0 -13.5L1.5 -16C5 -15 7 -6 0 0Z'/%3E%3C/defs%3E%3Cuse href='%23p' transform='translate(30 40) rotate(20) scale(1)' fill='%23f9c9d6' opacity='0.85'/%3E%3Cuse href='%23p' transform='translate(170 95) rotate(130) scale(0.8)' fill='%23f3a6bf' opacity='0.6'/%3E%3Cuse href='%23p' transform='translate(95 170) rotate(250) scale(1.1)' fill='%23fde6ec' opacity='0.75'/%3E%3Cuse href='%23p' transform='translate(205 235) rotate(60) scale(0.9)' fill='%23f9c9d6' opacity='0.8'/%3E%3Cuse href='%23p' transform='translate(50 300) rotate(310) scale(0.75)' fill='%23f3a6bf' opacity='0.55'/%3E%3Cuse href='%23p' transform='translate(140 360) rotate(190) scale(1)' fill='%23fde6ec' opacity='0.8'/%3E%3Cuse href='%23p' transform='translate(215 430) rotate(95) scale(0.8)' fill='%23f9c9d6' opacity='0.6'/%3E%3Cuse href='%23p' transform='translate(20 440) rotate(15) scale(1.1)' fill='%23f3a6bf' opacity='0.7'/%3E%3C/svg%3E"); opacity: .8; animation: arcfall 26s linear infinite; }
+html.spring .snow i + i { inset: -720px -360px 0 0; background-size: 360px 720px; animation: arcfallfar 44s linear infinite; opacity: .4; filter: blur(1px); }
+
+/* Summer Arc · última luz en la costa: violeta de anochecer, sol y mar turquesa, con luciérnagas */
+html.summer {
+  --bg: #1b1128; --card: #2a1b3c; --card2: #37254d; --ink: #08040e; --line: #523a6c; --text: #fff4e3;
+  --muted: #b9a3c4; --amber: #ffd166; --orange: #ff8052; --teal: #54d8cb; --rose: #ff8fa8; --violet: #b99cf5;
+  --moss: #9fdc7c; --good: #9fdc7c; --bad: #ff6470; --gold: #ffe08a; --purple: #b99cf5;
+  --t-bad: #42192f; --t-gold: #3f2b34; --t-violet: #33225a; --t-fire: #4c2638; --t-teal: #173c48; --t-teal2: #1f5a60;
+  --fire: #ffb98a; --bad-text: #ffc2c4; --empty: #44305c; --done: #211530; --field: #160d21; --dim: #8a749c;
+  --deep: #120a1c; --cell: #35244a; --cell0: #5a2038; --cell1: #7a3b48; --cell2: #d07a48; --on: #4a2f52;
+  --halo: #6a3558;
+}
+html.summer body {
+  background:
+    radial-gradient(ellipse 80% 34% at 76% -4%, rgba(255, 128, 82, 0.34), transparent 70%),
+    radial-gradient(ellipse 60% 28% at 12% 4%, rgba(255, 143, 168, 0.20), transparent 70%),
+    radial-gradient(ellipse 100% 40% at 50% 112%, rgba(84, 216, 203, 0.16), transparent 70%),
+    linear-gradient(180deg, #2c1836, #1b1128 45%, #120b1d);
+  background-attachment: fixed;
+}
+html.summer .snow i { inset: 0 0 -480px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='480'%3E%3Cdefs%3E%3Cg id='p'%3E%3Ccircle r='7' opacity='.22'/%3E%3Ccircle r='2.4'/%3E%3C/g%3E%3C/defs%3E%3Cuse href='%23p' transform='translate(30 40) rotate(20) scale(1)' fill='%23ffd166' opacity='0.85'/%3E%3Cuse href='%23p' transform='translate(170 95) rotate(130) scale(0.8)' fill='%23ffe9a8' opacity='0.6'/%3E%3Cuse href='%23p' transform='translate(95 170) rotate(250) scale(1.1)' fill='%23ffb36b' opacity='0.75'/%3E%3Cuse href='%23p' transform='translate(205 235) rotate(60) scale(0.9)' fill='%23ffd166' opacity='0.8'/%3E%3Cuse href='%23p' transform='translate(50 300) rotate(310) scale(0.75)' fill='%23ffe9a8' opacity='0.55'/%3E%3Cuse href='%23p' transform='translate(140 360) rotate(190) scale(1)' fill='%23ffb36b' opacity='0.8'/%3E%3Cuse href='%23p' transform='translate(215 430) rotate(95) scale(0.8)' fill='%23ffd166' opacity='0.6'/%3E%3Cuse href='%23p' transform='translate(20 440) rotate(15) scale(1.1)' fill='%23ffe9a8' opacity='0.7'/%3E%3C/svg%3E"); opacity: .8; animation: arcrise 40s linear infinite; }
+html.summer .snow i + i { inset: 0 0 -720px; background-size: 360px 720px; animation: arcrisefar 70s linear infinite; opacity: .4; filter: blur(1px); }
+
+/* Autumn Arc · bosque de arces: granate, cobre y musgo seco, con hojas cayendo */
+html.autumn {
+  --bg: #1d0f11; --card: #2f1a1b; --card2: #3d2424; --ink: #090404; --line: #5a3836; --text: #fbeedd;
+  --muted: #bd9c8c; --amber: #f6b36a; --orange: #e2582f; --teal: #a9bd72; --rose: #e58a7c; --violet: #c79ad0;
+  --moss: #c4b152; --good: #c4b152; --bad: #ff6a5c; --gold: #f2cb5e; --purple: #c79ad0;
+  --t-bad: #4a1a1a; --t-gold: #40291c; --t-violet: #36212f; --t-fire: #4b2418; --t-teal: #2b3020; --t-teal2: #454d2c;
+  --fire: #ffb27c; --bad-text: #ffc0b4; --empty: #4b2f2d; --done: #251416; --field: #180b0d; --dim: #94705f;
+  --deep: #14090a; --cell: #3a2323; --cell0: #61201f; --cell1: #6e3a20; --cell2: #b8652c; --on: #50301f;
+  --halo: #6b3323;
+}
+html.autumn body {
+  background:
+    radial-gradient(ellipse 80% 34% at 76% -4%, rgba(226, 88, 47, 0.32), transparent 70%),
+    radial-gradient(ellipse 60% 28% at 12% 4%, rgba(246, 179, 106, 0.18), transparent 70%),
+    radial-gradient(ellipse 100% 40% at 50% 112%, rgba(169, 189, 114, 0.10), transparent 70%),
+    linear-gradient(180deg, #2b1415, #1d0f11 45%, #140a0b);
+  background-attachment: fixed;
+}
+html.autumn .snow i { inset: -480px -240px 0 0; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='480'%3E%3Cdefs%3E%3Cpath id='p' d='M0 9L-1 3L-7 5L-6 1L-11 -2L-7 -4L-8 -9L-3 -6L0 -13L3 -6L8 -9L7 -4L11 -2L6 1L7 5L1 3Z'/%3E%3C/defs%3E%3Cuse href='%23p' transform='translate(30 40) rotate(20) scale(1)' fill='%23e2582f' opacity='0.85'/%3E%3Cuse href='%23p' transform='translate(170 95) rotate(130) scale(0.8)' fill='%23f6b36a' opacity='0.6'/%3E%3Cuse href='%23p' transform='translate(95 170) rotate(250) scale(1.1)' fill='%23b8352b' opacity='0.75'/%3E%3Cuse href='%23p' transform='translate(205 235) rotate(60) scale(0.9)' fill='%23d98a3a' opacity='0.8'/%3E%3Cuse href='%23p' transform='translate(50 300) rotate(310) scale(0.75)' fill='%23e2582f' opacity='0.55'/%3E%3Cuse href='%23p' transform='translate(140 360) rotate(190) scale(1)' fill='%23f6b36a' opacity='0.8'/%3E%3Cuse href='%23p' transform='translate(215 430) rotate(95) scale(0.8)' fill='%23b8352b' opacity='0.6'/%3E%3Cuse href='%23p' transform='translate(20 440) rotate(15) scale(1.1)' fill='%23d98a3a' opacity='0.7'/%3E%3C/svg%3E"); opacity: .8; animation: arcfall 24s linear infinite; }
+html.autumn .snow i + i { inset: -720px -360px 0 0; background-size: 360px 720px; animation: arcfallfar 42s linear infinite; opacity: .4; filter: blur(1px); }
+
+/* Lo que cae o flota: dos capas. Se paran en Sistema › Animaciones o si el iPhone pide menos movimiento. */
+.snow { display: none; }
+html.arc .snow { display: block; position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+@keyframes arcfall { to { transform: translate3d(-240px, 480px, 0); } }
+@keyframes arcfallfar { to { transform: translate3d(-360px, 720px, 0); } }
+@keyframes arcrise { to { transform: translate3d(0, -480px, 0); } }
+@keyframes arcrisefar { to { transform: translate3d(0, -720px, 0); } }
+@media (prefers-reduced-motion: reduce) { html.arc .snow i { animation: none !important; } }
+html.arc #app { position: relative; z-index: 2; }
+html.arc body::after { opacity: .14; }
+
+/* Comunes a todos los arcos: los colores fijos del estilo base pasan a los tonos de cada arco. */
+html.arc .panel.danger { background: linear-gradient(180deg, var(--t-bad), var(--card)); }
+html.arc .panel.gold { background: linear-gradient(180deg, var(--t-gold), var(--card)); }
+html.arc .panel.purple { background: linear-gradient(180deg, var(--t-violet), var(--card)); }
+html.arc .panel.hero {
   background:
     linear-gradient(115deg, color-mix(in srgb, var(--rk) 16%, transparent), transparent 45%),
-    linear-gradient(295deg, rgba(168,160,240,.10), transparent 45%),
+    linear-gradient(295deg, color-mix(in srgb, var(--violet) 10%, transparent), transparent 45%),
     repeating-linear-gradient(135deg, rgba(255,255,255,.02) 0 8px, transparent 8px 16px),
     var(--card);
 }
-html.winter .pill.fire, html.winter .streak { background: #1d3150; color: #bfe2ff; }
-html.winter .segbar i, html.winter .bar, html.winter .mini-bar, html.winter .stack, html.winter .hbar,
-html.winter .pomo-dots i, html.winter .tr-week i, html.winter .emom-dots i, html.winter .rel-steps i { background: #24344f; }
-/* los estados "lleno" deben ganar al fondo vacío del tema invernal */
-html.winter .segbar i.on { background: var(--rk); }
-html.winter .pomo-dots i.done { background: var(--orange); }
-html.winter .tr-week i.on, html.winter .emom-dots i.done { background: var(--moss); }
-html.winter .pomo-dots i.cur, html.winter .emom-dots i.cur { background: var(--amber); }
-html.winter .rel-steps i.cur { background: var(--teal); }
-html.winter .mission.done, html.winter .mission-card.done { background: #0f1a2c; }
-html.winter .input { background: #0a1220; }
-html.winter .input::placeholder, html.winter .cell, html.winter .skip-link, html.winter .tabbar button { color: #5d7392; }
-html.winter .tabbar { background: #070d18; }
-html.winter .tabbar button.active { color: #ffffff; text-shadow: 0 0 10px rgba(207,232,251,.45); }
-html.winter .cell { background: #1a2740; }
-html.winter .cell.c0 { background: #4a2438; }
-html.winter .cell.c1 { background: #24446a; }
-html.winter .cell.c2 { background: #3b7fb0; }
-html.winter .modal-bg { background: rgba(4, 8, 16, 0.82); }
-html.winter .pick.on { background: #213654; }
-html.winter .ring-bg { stroke: #1a2740; }
-html.winter .boss-link { background: #2a1c2b; color: #f6c0c8; }
-html.winter .class-card { background: linear-gradient(135deg, #16263f, #1d1c3c 70%), var(--card); }
-html.winter .rest.on { background: #133230; }
-html.winter .mood.on { background: #213654; }
-html.winter .goal-banner { background: linear-gradient(90deg, #1d3150, var(--card)); }
-html.winter .hero-avatar, html.winter .evo-hero .avatar-svg {
-  background: radial-gradient(circle at 50% 40%, #24406a, #0b1322 70%); }
-html.winter .evo .avatar-svg, html.winter .wp-prev { background: #0b1322; }
-html.winter .mentor-boss { background: #2a1c2b; }
-html.winter .mentor-q { background: linear-gradient(90deg, #12302c, var(--card)); }
-html.winter .rel-steps i.done { background: #1d4a45; }
-html.winter .tr-load { background: #1d3150; }
-html.winter .tr-no { color: #f6a5ae; }
-html.winter .emom, html.winter .emom-screen { background: radial-gradient(circle at 50% 30%, #1b2d4a, #070d18 75%); }
-.winter-panel .switch input:checked + span { background: var(--amber); }
+html.arc .pill.fire, html.arc .streak { background: var(--t-fire); color: var(--fire); }
+html.arc .segbar i, html.arc .bar, html.arc .mini-bar, html.arc .stack, html.arc .hbar,
+html.arc .pomo-dots i, html.arc .tr-week i, html.arc .emom-dots i, html.arc .rel-steps i { background: var(--empty); }
+/* los estados "lleno" deben ganar al fondo vacío de los arcos */
+html.arc .segbar i.on { background: var(--rk); }
+html.arc .pomo-dots i.done { background: var(--orange); }
+html.arc .tr-week i.on, html.arc .emom-dots i.done { background: var(--moss); }
+html.arc .pomo-dots i.cur, html.arc .emom-dots i.cur { background: var(--amber); }
+html.arc .rel-steps i.cur { background: var(--teal); }
+html.arc .mission.done, html.arc .mission-card.done { background: var(--done); }
+html.arc .input { background: var(--field); }
+html.arc .input::placeholder, html.arc .cell, html.arc .skip-link, html.arc .tabbar button { color: var(--dim); }
+html.arc .tabbar { background: var(--deep); }
+html.arc .tabbar button.active { color: #fff; text-shadow: 0 0 10px color-mix(in srgb, var(--amber) 45%, transparent); }
+html.arc .cell { background: var(--cell); }
+html.arc .cell.c0 { background: var(--cell0); }
+html.arc .cell.c1 { background: var(--cell1); }
+html.arc .cell.c2 { background: var(--cell2); }
+html.arc .modal-bg { background: color-mix(in srgb, var(--ink) 82%, transparent); }
+html.arc .pick.on { background: var(--on); }
+html.arc .ring-bg { stroke: var(--cell); }
+html.arc .boss-link { background: var(--t-bad); color: var(--bad-text); }
+html.arc .class-card { background: linear-gradient(135deg, var(--t-gold), var(--t-violet) 70%), var(--card); }
+html.arc .rest.on { background: var(--t-teal); }
+html.arc .mood.on { background: var(--on); }
+html.arc .goal-banner { background: linear-gradient(90deg, var(--t-fire), var(--card)); }
+html.arc .hero-avatar, html.arc .evo-hero .avatar-svg {
+  background: radial-gradient(circle at 50% 40%, var(--halo), var(--bg) 70%); }
+html.arc .evo .avatar-svg, html.arc .wp-prev { background: var(--bg); }
+html.arc .mentor-boss { background: var(--t-bad); }
+html.arc .mentor-q { background: linear-gradient(90deg, var(--t-teal), var(--card)); }
+html.arc .rel-steps i.done { background: var(--t-teal2); }
+html.arc .tr-load { background: var(--t-fire); }
+html.arc .tr-no { color: var(--bad-text); }
+html.arc .emom, html.arc .emom-screen { background: radial-gradient(circle at 50% 30%, var(--card2), var(--deep) 75%); }
 
-/* tarjeta del ajuste en Sistema */
-.winter-panel { overflow: hidden; }
-.winter-panel .wa-title { font-family: var(--display); font-size: 24px; line-height: 1; margin: 2px 0 6px; }
-.winter-panel .wa-title span { color: #8cc8f2; }
-.wa-preview { display: flex; gap: 6px; margin: 10px 0 4px; }
-.wa-preview i { flex: 1; height: 16px; border: 2px solid var(--ink); }
-html.winter .winter-panel {
-  background:
-    radial-gradient(ellipse 80% 60% at 85% 0%, rgba(127,227,198,.20), transparent 70%),
-    radial-gradient(ellipse 60% 50% at 10% 0%, rgba(168,160,240,.16), transparent 70%),
-    var(--card);
-}
+/* Selector de arcos en Sistema y aviso de cambio de estación */
+.arc-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; margin-top: 8px; text-align: left; color: var(--text); background: var(--card2); border: 2px solid var(--ink); border-radius: 3px; cursor: pointer; }
+.arc-row:active { transform: translate(2px, 2px); }
+.arc-row.on { box-shadow: 0 0 0 2px var(--amber); }
+.arc-row b { display: block; font-family: var(--display); font-weight: 400; font-size: 17px; line-height: 1.15; }
+.arc-row small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.arc-row .check { flex: none; width: 26px; height: 26px; }
+.arc-row.on .check { background: var(--good); color: var(--ink); }
+.arc-tag { display: inline-block; margin-top: 6px; padding: 1px 6px; font-family: var(--mono); font-size: 11px; font-weight: 700; background: var(--ink); color: var(--teal); border-radius: 2px; }
+.wa-preview { display: flex; }
+.wa-preview i { flex: 1; height: 10px; }
+.arc-row .wa-preview { margin-top: 8px; border: 2px solid var(--ink); }
+.arc-modal .wa-preview { margin: 12px 0; border: 2px solid var(--ink); }
+.arc-modal h2 { font-family: var(--display); font-weight: 400; font-size: 30px; line-height: 1; margin: 0 0 8px; }
 
 /* ---------- Ritual: ayer, informe, días y temporadas ---------- */
 .topline { flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
@@ -703,7 +766,7 @@ button.cell:disabled { cursor: default; }
 .refl { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px dashed var(--line); padding: 10px 0; font-size: 14px; line-height: 1.4; cursor: pointer; }
 .refl small { display: block; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 2px; }
 .refl + .btn { margin-top: 12px; }
-html.winter .panel.yd { border-left-color: var(--amber); }
+html.arc .panel.yd { border-left-color: var(--amber); }
 
 /* ---------- Próximas lecturas ---------- */
 .rl-row { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
@@ -831,7 +894,7 @@ textarea.path-task { min-height: 64px; font-weight: 700; }
 
 .cine-boss { position: relative; aspect-ratio: 320 / 200; margin: 0 -8px 20px; }
 .cine-truth { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 14px; overflow: auto; background: linear-gradient(180deg, #2b2416, var(--card)); border: 2px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); animation: cinetruth .5s 1.15s backwards; }
-html.winter .cine-truth { background: linear-gradient(180deg, #1f2c40, var(--card)); }
+html.arc .cine-truth { background: linear-gradient(180deg, var(--t-gold), var(--card)); }
 .cine-truth small { font-family: var(--mono); font-size: 13px; color: var(--gold); }
 .cine-truth b { font-family: var(--display); font-weight: 400; font-size: 23px; line-height: 1.15; overflow-wrap: anywhere; }
 .cine-whole { position: absolute; inset: 0; opacity: 0; animation: cinedoom 1.1s linear; }

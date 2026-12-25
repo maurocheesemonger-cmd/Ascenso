@@ -12,5 +12,8 @@ Web estática (HTML + CSS + JS, sin compilación). Se publica con GitHub Pages d
 ## Ilustraciones y animaciones
 Los jefes se dibujan con código en `jefes.js` y las escenas (golpes, derrotas, subidas de nivel, XP) están en `fx.js`. Los fondos de Senderos, en `paisajes.js`. Se apagan en Sistema → Animaciones.
 
+## Arcos de estación
+Winter, Spring, Summer y Autumn Arc se eligen en Sistema → Arcos. Las fechas de cada estación en España se calculan en `arcos.js` y, al cambiar, sale un aviso en Misiones. Los tonos están en `styles.css`.
+
 ## Copias de seguridad
 Sistema → Exportar. Guarda el `.json` en Archivos o iCloud.
