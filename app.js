@@ -438,7 +438,7 @@ function processDays() {
   }
   if (limit >= addDays(S.startDate, -1) && !(S.lastProcessed >= limit)) S.lastProcessed = limit;
   // Misión de castigo para hoy
-  if (missedRecently && S.settings.hardMode) {
+  if (missedRecently && S.settings.hardMode && !startIsToday()) { // el día de empezar de cero no se arrastran castigos
     const L = dayLog(t);
     if (!L.penalty) {
       L.penalty = { text: pick(PENALTY_MISSIONS), done: false };
@@ -714,7 +714,8 @@ function renderMissions() {
   const sp = todaysSurprise();
   const prompt = REFLECTION_PROMPTS[diffDays('2026-01-01', t) % REFLECTION_PROMPTS.length];
   let html = statusPanel();
-  html += yesterdayPanel();
+  html += startBanner();
+  if (!startIsToday() || S.settings.planOff) html += yesterdayPanel(); // el día 1 no hace falta cerrar ayer
   html += noticeBanner();
 
   if (L.penalty) {
@@ -779,7 +780,8 @@ function openBoss(id) {
   const b = S.bosses.find(x => x.id === id);
   if (!b) return;
   const hit = takeHit(b);
-  const ev = b.evidence.slice(0, 30).map(e => `<div class="evidence"><div>${esc(e.text)}</div><div class="muted">${fmtDate(e.date)}${e.dmg ? ` · −${e.dmg} HP` : ''}</div></div>`).join('');
+  const hits = list => (list || []).slice(0, 30).map(e => `<div class="evidence"><div>${esc(e.text)}</div><div class="muted">${fmtDate(e.date)}${e.dmg ? ` · −${e.dmg} HP` : ''}</div></div>`).join('');
+  const ev = hits(b.evidence), past = hits(b.past);
   openModal(`<div class="panel ${b.defeatedAt ? 'gold' : 'danger'}">
     <div class="row between"><p class="sys-title">${esc(b.name)}</p><button class="btn sm ghost" data-act="close-modal">✕</button></div>
     ${bossArt(b, hit)}
@@ -795,6 +797,7 @@ function openBoss(id) {
       <button class="btn red block" style="margin-top:8px" data-act="hit-boss" data-id="${b.id}">⚔ Atacar</button>
       ${b.kind === 'gambaru' ? `<button class="btn block" style="margin-top:10px" data-sd="gambaru-end" data-id="${b.id}">Lo he terminado</button><button class="btn ghost block" style="margin-top:10px" data-sd="gambaru-edit" data-id="${b.id}">Personalizar</button>` : ''}`}
     ${ev ? `<label class="f">Historial</label>${ev}` : ''}
+    ${past ? `<label class="f">Antes de esta temporada</label>${past}` : ''}
     ${canChangeArt(b) ? `<button class="btn ghost block sm" style="margin-top:14px" data-act="boss-art" data-id="${b.id}">Cambiar dibujo</button>` : ''}
     <button class="btn ghost block sm" style="margin-top:14px" data-act="delete-boss" data-id="${b.id}">Eliminar jefe</button>
   </div>`);
@@ -876,7 +879,8 @@ function renderSystem() {
     ${backupPanel()}
     ${seasonPanel()}
     <div class="panel"><p class="sys-title">Zona peligrosa</p>
-      <button class="btn red block" data-act="reset">Borrar todo y empezar de cero</button>
+      <button class="btn red block" data-act="reset">Borrar todos los datos</button>
+      <p class="muted small">Esto elimina también misiones, propósitos, entrenos, diario y copias automáticas. Para volver al día 1 usa «Empezar temporada».</p>
       <p class="muted small" style="margin-bottom:0">Ascenso v4 · Día ${programDay()} del programa</p></div>`;
 }
 

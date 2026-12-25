@@ -137,7 +137,8 @@ const mobDone = d => { const m = tr().mob[d] || {}; return TR_MOBILITY.filter(x 
 const mobComplete = d => !!(tr().mob[d] || {}).done;
 
 /* ======================= Secuencia de sesiones ======================= */
-function lastSession() { return tr().logs.find(l => TR_ORDER.includes(l.session)); }
+// seqFrom: al empezar una temporada, el orden arranca otra vez en la S1.
+function lastSession() { const t = tr(); return t.logs.find(l => TR_ORDER.includes(l.session) && !(l.date < t.seqFrom)); }
 function nextSessionId() {
   const t = tr();
   if (t.mode === 'return') return 'R';

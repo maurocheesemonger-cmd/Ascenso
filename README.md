@@ -15,5 +15,8 @@ Los jefes se dibujan con código en `jefes.js` y las escenas (golpes, derrotas, 
 ## Arcos de estación
 Winter, Spring, Summer y Autumn Arc se eligen en Sistema → Arcos. Las fechas de cada estación en España se calculan en `arcos.js` y, al cambiar, sale un aviso en Misiones. Los tonos están en `styles.css`.
 
+## Empezar de cero
+La fecha prevista (`START_PLAN`) y la lista de preparación están en `arranque.js`. Volver al día 1 archiva lo anterior (`ritual.js`, Temporadas).
+
 ## Copias de seguridad
 Sistema → Exportar. Guarda el `.json` en Archivos o iCloud.

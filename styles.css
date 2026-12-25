@@ -968,3 +968,13 @@ html.no-anim .cine *::after, .cine.skip *, .cine.skip *::after { animation: none
 
 html.no-anim .path-scene * { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .path-scene * { animation: none !important; } }
+
+/* ---------- Arranque: preparar el día 1 ---------- */
+.prep { display: flex; align-items: center; gap: 12px; border-bottom: 1px dashed var(--line); }
+.prep .check { flex: none; width: 30px; height: 30px; }
+.prep.done .check { background: var(--amber); color: var(--ink); border-color: var(--ink); }
+.prep-go { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: 56px; padding: 8px 0; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.prep-go b { display: block; font-size: 15px; }
+.prep-go small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.start-day .dayhead { margin: 0; }
+.season-opt { gap: 12px; padding: 8px 0; }

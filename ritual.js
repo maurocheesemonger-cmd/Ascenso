@@ -219,15 +219,21 @@ function reflectionsPanel() {
 function seasonModal() {
   openModal(`<div class="panel gold"><div class="row between"><p class="sys-title">Empezar temporada</p><button class="btn sm ghost" data-act="close-modal" aria-label="Cerrar">✕</button></div>
     <p style="margin-top:0">Vuelves al <b>día 1 de ${PROGRAM_DAYS}</b> con todo ya preparado.</p>
+    ${startPlanned() && today() < START_PLAN ? `<p class="gold" style="margin:0">Tu día 1 está previsto para el ${planDay()}. Si empiezas ahora, el día 1 será hoy.</p>` : ''}
     <label class="f">Se queda como está</label>
-    <p class="muted" style="margin:0">Misiones, propósitos, plan y registros de entreno, jefes y su vida, senderos, libros, diario, retos propios y ajustes.</p>
+    <p class="muted" style="margin:0">Misiones, propósitos, plan, marcas e historial de entreno, senderos, libros, diario, retos propios y ajustes.</p>
     <label class="f">Empieza de cero</label>
     <p class="muted" style="margin:0">Nivel y XP, rango y retrato, atributos, rachas, emblemas y el mapa de ${PROGRAM_DAYS} días.</p>
+    <label class="f">Tú eliges</label>
+    <div class="row between season-opt"><label class="grow" for="ss-boss"><b>Jefes con la vida completa</b><br><span class="muted small">Los derrotados vuelven. Sus golpes quedan en el historial.</span></label><label class="switch"><input type="checkbox" id="ss-boss" checked><span></span></label></div>
+    <div class="row between season-opt"><label class="grow" for="ss-train"><b>Entreno desde la S1</b><br><span class="muted small">Tus cargas y marcas no cambian.</span></label><label class="switch"><input type="checkbox" id="ss-train" checked><span></span></label></div>
     <p class="small">Lo que has hecho hasta hoy no se borra: queda archivado en Progreso › Temporadas.</p>
     <div class="row" style="margin-top:14px"><button class="btn ghost grow" data-act="close-modal">Ahora no</button><button class="btn grow" data-rt="season-go">Empezar hoy</button></div></div>`);
 }
 function startSeason() {
+  const freshBosses = document.getElementById('ss-boss')?.checked, freshTrain = document.getElementById('ss-train')?.checked;
   save(); autoSnapshot(true);
+  const planned = startPlanned() && today() >= START_PLAN; // el arranque previsto, no una temporada más
   const t = today(), base = defaultState();
   (S.seasons ||= []).push({
     n: S.seasons.length + 1, start: S.startDate, end: t, days: programDay(), xp: S.xp, lvl: levelInfo(S.xp).lvl, bestStreak: S.bestStreak,
@@ -235,17 +241,22 @@ function startSeason() {
     habits: S.habits.map(h => ({ ...h })),
   });
   for (const k of ['xp', 'attrs', 'streak', 'bestStreak', 'log', 'surprises', 'events', 'stats', 'achievements', 'focus']) S[k] = base[k];
+  S.medit = null;
+  if (freshBosses) resetBosses();
+  if (freshTrain) resetTrainOrder();
   S.habits = S.habits.filter(h => !h.archivedAt).map(h => ({ ...h, createdAt: t }));
   S.startDate = t;
   S.lastProcessed = addDays(t, -1);
   S.milestonesSeen = [1];
   S.reportSeen = null;
   delete S.settings.seasonNoticeOff;
+  delete S.settings.planOff;
+  delete S.settings.prep;
   addEvent(`Empieza la temporada ${S.seasons.length + 1}`, 'up');
   processDays();
   closeModal();
   ui.tab = 'missions'; render(); window.scrollTo(0, 0);
-  systemModal(`TEMPORADA ${S.seasons.length + 1}`, `<div class="big">Día 1 / ${PROGRAM_DAYS}</div><p>El Sistema se ha reiniciado, ${esc(S.profile.name)}.</p><p class="muted">Tus misiones ya están listas.</p>`, 'gold');
+  systemModal(planned ? 'EL DESPERTAR' : `TEMPORADA ${S.seasons.length + 1}`, `<div class="big">Día 1 / ${PROGRAM_DAYS}</div><p>El Sistema se ha reiniciado, ${esc(S.profile.name)}.</p><p class="muted">Tus misiones ya están listas.</p>`, 'gold');
 }
 function seasonsPanel() {
   if (!S.seasons?.length) return '';
@@ -253,8 +264,8 @@ function seasonsPanel() {
 }
 function seasonPanel() {
   return `<div class="panel gold"><p class="sys-title">Empezar temporada</p>
-    <p class="muted" style="margin-top:0">Vuelve al día 1 conservando misiones, propósitos, entreno, jefes, libros y diario. Lo anterior queda archivado.</p>
-    <button class="btn block" data-rt="season">▲ Empezar una temporada nueva</button></div>`;
+    <p class="muted" style="margin-top:0">Vuelve al día 1 con el nivel a cero y conserva misiones, propósitos, entreno, libros y diario. Lo anterior queda archivado.</p>
+    ${startPlanned() && today() < START_PLAN ? `<button class="btn block" data-st="prep">▲ Preparar el ${planDay()}</button><button class="btn ghost block sm" style="margin-top:10px" data-rt="season">Empezar hoy</button>` : '<button class="btn block" data-rt="season">▲ Empezar de cero</button>'}</div>`;
 }
 
 /* ======================= Borradores ======================= */
