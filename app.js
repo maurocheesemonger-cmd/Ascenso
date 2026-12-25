@@ -695,11 +695,11 @@ function statusPanel() {
       <div class="dayhead ${pd > PROGRAM_DAYS ? 'long' : ''}">${pd <= PROGRAM_DAYS ? `DÍA ${pd}<small>/${PROGRAM_DAYS}</small>` : 'DESPERTADO'}</div>
       <div class="pills"><span class="pill fire">🔥 ${S.streak}</span><span class="pill">✦ ${S.xp}</span>${S.settings.hardMode ? '<span class="pill hard">DURO</span>' : ''}</div>
     </div>
-    <div class="panel hero">
+    <div class="panel hero r-${rk.r}">
       <div class="hero-grid"><div class="hero-info">
         <h1>${esc(S.profile.name || 'Cazador')}</h1>
         <div class="lv"><span>LV</span>${li.lvl}</div>
-        <div class="muted small">Rango ${esc(rk.title)} · ${li.cur}/${li.need} XP</div>
+        <div class="muted small">Rango <span class="rk-name">${esc(rk.title)}</span> · ${li.cur}/${li.need} XP</div>
         <div class="form-name">◇ ${FORMS[formIndex(li.lvl)].name}</div>
       </div>
       <button class="hero-avatar" data-act="evolution" aria-label="Ver evolución">${myAvatar(li.lvl)}<div class="rank-badge r-${rk.r}">${esc(rk.title)}</div></button></div>
@@ -1010,7 +1010,7 @@ async function buildWallpaper() {
   const W = 1320, H = 2868, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d');
   const li = levelInfo(S.xp), rk = rankFor(li.lvl), fi = formIndex(li.lvl), cl = hunterClass();
-  const acc = CLASS_HEX[cl.key] || '#e5a54b', orange = '#d8693a', amber = '#e5a54b', ink = '#070605', text = '#ece2cc', muted = '#998c76';
+  const acc = CLASS_HEX[cl.key] || '#e5a54b', [rcol, rdark] = RANK_HEX[rk.r], amber = '#e5a54b', ink = '#070605', text = '#ece2cc', muted = '#998c76';
   // fondo
   const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1d1813'); g.addColorStop(.55, '#15120e'); g.addColorStop(1, '#0c0a08');
   x.fillStyle = g; x.fillRect(0, 0, W, H);
@@ -1036,7 +1036,6 @@ async function buildWallpaper() {
   x.strokeStyle = ink; x.lineWidth = 10; x.strokeRect(ax, ay, aw, ah);
   // insignia de rango
   x.save(); x.translate(ax + aw - 40, ay + 30); x.rotate(-4 * Math.PI / 180);
-  const rcol = { S: '#e2bb55', A: '#c56f7c', B: '#8c7db3', C: '#6e9e98', D: '#87a06a', E: '#b7aa92' }[rk.r];
   x.font = "64px 'Archivo Black'"; const rw = Math.max(140, x.measureText(rk.title.toUpperCase()).width + 60);
   x.fillStyle = ink; x.fillRect(-rw + 80, -50, rw, 110); x.fillStyle = rcol; x.fillRect(-rw + 70, -60, rw, 110); x.strokeStyle = ink; x.lineWidth = 8; x.strokeRect(-rw + 70, -60, rw, 110);
   x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(rk.title.toUpperCase(), 70 - rw / 2, 0); x.restore();
@@ -1044,16 +1043,16 @@ async function buildWallpaper() {
   x.textAlign = 'left'; x.textBaseline = 'alphabetic';
   const y0 = ay + ah + 150;
   x.font = "700 34px 'Space Mono'"; x.fillStyle = acc; x.fillText(`// ${FORMS[fi].name.toUpperCase()} · ${cl.name.toUpperCase()}`, ax, y0 - 40);
-  x.font = "150px 'Archivo Black'"; x.fillStyle = orange; x.fillText(String(li.lvl), ax + 150 + 10, y0 + 150 + 10);
+  x.font = "150px 'Archivo Black'"; x.fillStyle = rdark; x.fillText(String(li.lvl), ax + 150 + 10, y0 + 150 + 10);
   x.fillStyle = text; x.fillText(String(li.lvl), ax + 150, y0 + 150);
-  x.font = "700 56px 'Space Mono'"; x.fillStyle = amber; x.fillText('LV', ax, y0 + 70);
+  x.font = "700 56px 'Space Mono'"; x.fillStyle = rcol; x.fillText('LV', ax, y0 + 70);
   x.font = "84px 'Archivo Black'"; x.fillStyle = text; x.textAlign = 'right';
   x.fillText((S.profile.name || 'Cazador').slice(0, 14), ax + aw, y0 + 70);
   x.font = "400 38px 'Space Mono'"; x.fillStyle = muted; x.fillText(`Rango ${rk.title}`, ax + aw, y0 + 140);
   x.textAlign = 'left';
   // barra XP segmentada
   const segs = 12, sw = (aw - (segs - 1) * 12) / segs, filled = Math.floor(li.cur / li.need * segs), by = y0 + 220;
-  for (let i = 0; i < segs; i++) { x.save(); x.translate(ax + i * (sw + 12), by); x.transform(1, 0, -0.2, 1, 0, 0); x.fillStyle = i < filled ? orange : '#3a3128'; x.fillRect(0, 0, sw, 34); x.restore(); }
+  for (let i = 0; i < segs; i++) { x.save(); x.translate(ax + i * (sw + 12), by); x.transform(1, 0, -0.2, 1, 0, 0); x.fillStyle = i < filled ? rcol : '#3a3128'; x.fillRect(0, 0, sw, 34); x.restore(); }
   x.font = "400 34px 'Space Mono'"; x.fillStyle = muted;
   const pd = programDay();
   x.fillText(`${li.cur}/${li.need} XP`, ax, by + 90);

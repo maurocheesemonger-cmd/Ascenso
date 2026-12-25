@@ -34,17 +34,18 @@ function skipScene() { document.querySelector('.cine')?.classList.add('skip'); }
 function levelScene(before, after) {
   const rank = rankFor(after.lvl), newRank = rank.r !== rankFor(before.lvl).r;
   const form = formIndex(after.lvl), evo = form > formIndex(before.lvl);
-  const color = newRank ? RANK_HEX[rank.r] : CLASS_HEX[hunterClass().key] || '#e5a54b';
+  const color = newRank ? 'var(--rk)' : CLASS_HEX[hunterClass().key] || '#e5a54b';
   const title = newRank ? 'Nuevo rango' : evo ? 'Evolución' : 'Subida de nivel';
   const portraits = `${evo ? `<div class="cine-old">${myAvatar(before.lvl)}</div>` : ''}<div class="cine-new">${myAvatar(after.lvl)}</div>${newRank ? `<div class="rank-badge cine-stamp r-${rank.r}">${esc(rank.title)}</div>` : ''}`;
-  modalQueue.push(() => openScene(`lvl ${evo ? 'evo-scene' : ''} ${newRank ? 'rank-scene' : ''}`, color, `${title}: nivel ${after.lvl}`, `
+  modalQueue.push(() => openScene(`lvl r-${rank.r} ${evo ? 'evo-scene' : ''} ${newRank ? 'rank-scene' : ''}`, color, `${title}: nivel ${after.lvl}`, `
     <p class="sys-title">${title}</p>
     <div class="cine-port">${portraits}</div>
     <div class="cine-num" aria-label="Nivel ${after.lvl}"><span>LV</span><s aria-hidden="true">${before.lvl}</s><b>${after.lvl}</b></div>
     <div class="cine-txt">${evo ? `<b>Nueva forma: ${esc(FORMS[form].name)}</b><p>${esc(FORMS[form].desc)}</p>` : `<p>${newRank ? `Has alcanzado el rango ${esc(rank.title)}.` : 'Sigue así, cazador.'}</p>`}</div>`));
   if (!modalOpen) nextModal();
 }
-const RANK_HEX = { E: '#b7aa92', D: '#87a06a', C: '#6e9e98', B: '#8c7db3', A: '#c56f7c', S: '#e2bb55' };
+// [claro, oscuro] de cada rango para el fondo de pantalla; en la app los pone styles.css (.r-E … .r-S).
+const RANK_HEX = { E: ['#b7aa92', '#7d725e'], D: ['#93b56c', '#648a42'], C: ['#62b0a6', '#2f8279'], B: ['#a08de0', '#6e58b8'], A: ['#dd7081', '#b03c52'], S: ['#edc452', '#c0861f'] };
 
 /** Trozos triangulares de la ilustración, cada uno recortado a su tamaño para que el iPhone los mueva sin esfuerzo. */
 function shards(svg) {
@@ -102,7 +103,7 @@ function flyXP(before, after) {
 function launchXP({ before, after, tap }) {
   document.querySelector('.xp-fx')?.remove();
   const fx = document.createElement('div');
-  fx.className = 'xp-fx';
+  fx.className = `xp-fx r-${rankFor(after.lvl).r}`;
   fx.setAttribute('aria-hidden', 'true');
   document.body.appendChild(fx);
   if (tap.box) fx.innerHTML = `<div class="xp-sweep" style="left:${tap.box.left}px;top:${tap.box.top}px;width:${tap.box.width}px;height:${tap.box.height}px"></div>`;
