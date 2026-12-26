@@ -1,6 +1,6 @@
 # Ascenso · Sistema de Despertar
 
-PWA de hábitos gamificada: misiones diarias, XP, rangos ninja (Academia a Kage), Modo Duro, misión sorpresa semanal, jefes de creencias, retos sorpresa según tu rango, programa de 66 días, senderos (retos de raíz japonesa, editables, y los que crees tú), emblemas, temporizador de foco y respiración guiada.
+PWA de hábitos gamificada: misiones diarias, XP, rangos ninja (Academia a Kage), Modo Duro, dos misiones sorpresa por semana en días al azar, jefes de creencias, programa de 66 días, senderos (retos de raíz japonesa, editables, y los que crees tú), emblemas, temporizador de foco y respiración guiada.
 
 Web estática (HTML + CSS + JS, sin compilación). Se publica con GitHub Pages desde la rama `main`.
 
@@ -23,6 +23,9 @@ La fecha prevista (`START_PLAN`) y la lista de preparación están en `arranque.
 
 ## Libros del mentor
 Cada libro está en `MENTOR_BOOKS` (`app.js`) con sus principios, preguntas, ejercicio del Kit y jefe; el dibujo del jefe va en `jefes.js`. Solo hay uno activo: los demás quedan en pausa con su vida y su página.
+
+## Misiones sorpresa
+Dos por semana en días al azar y distintos (`ensureSurprise` en `app.js`); si la semana se empieza con menos de 4 días por delante, solo una. Son cosas que incomodan y convienen: los retos de `CHALLENGES` y la lista propia «Lo que me incomoda» (Kit › Un paso más, o Sistema).
 
 ## Días difíciles, rutinas, impulso y botín
 - `dias.js`: tregua (congela racha, castigos y programa), versión mínima, momento del día y rescate de la racha.
