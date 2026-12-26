@@ -18,6 +18,9 @@ Winter, Spring, Summer y Autumn Arc se eligen en Sistema → Arcos. Las fechas d
 ## Empezar de cero
 La fecha prevista (`START_PLAN`) y la lista de preparación están en `arranque.js`. Volver al día 1 archiva lo anterior (`ritual.js`, Temporadas).
 
+## Flexiones pica
+`pica.js` es el sendero que sube una repetición cada día (1 de enero = 1). También pinta «Desafíos activos» en Misiones.
+
 ## Libros del mentor
 Cada libro está en `MENTOR_BOOKS` (`app.js`) con sus principios, preguntas, ejercicio del Kit y jefe; el dibujo del jefe va en `jefes.js`. Solo hay uno activo: los demás quedan en pausa con su vida y su página.
 

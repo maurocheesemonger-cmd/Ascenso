@@ -20,6 +20,8 @@ const PATH_ICONS = {
   gaman: pathSvg('<path d="M8 29C8 17 11 8 23 5.5" stroke-width="3.4"/><path d="M5.5 21.5h6M7.5 14l5.5 2"/><path d="M23 5.5c3 .5 5 2.5 5.5 6-3.5-.5-5.5-2.5-5.5-6zM16 8.5c4 1.5 5.5 4.5 5 8.5-3.7-1.5-5.4-4.5-5-8.5z" fill="currentColor" stroke-width="1.2"/>'),
   // camino que serpentea hasta una estrella
   own: pathSvg('<path d="M7 29c12-2 14-6 7-9s-5-7 4-9"/><path d="M22 3l1.8 3.7 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6z" fill="currentColor"/>'),
+  // cuerpo en pica: manos y pies en el suelo, cadera arriba
+  pica: pathSvg('<path d="M6 27l5.5-10.5L18 6.5 26.5 27" stroke-width="3.6"/><circle cx="13.5" cy="23" r="2.7" fill="currentColor"/><path d="M3 29h26"/>'),
   // arco de piedra al que le falta la última pieza
   gambaru: pathSvg('<path d="M4 28V18h6v10zM22 28V18h6v10z" fill="currentColor"/><path d="M4.5 15l3-5.5 5 3.2-2 3.3zM27.5 15l-3-5.5-5 3.2 2 3.3z" fill="currentColor"/><path d="M12.5 3h7l-1.7 6h-3.6z"/>'),
 };
@@ -39,6 +41,12 @@ const PATHS = {
     name: 'Hara Hachi Bu', kind: 'long', stat: 'pathHara', days: 30, xpDay: 7, attr: 'cuerpo', icon: 'hara',
     tag: '30 noches parando al 80 %', ask: 'night', task: '¿Paraste al 80 %?', rule: 'keep',
     how: ['Come despacio y para cuando notes que ya tienes suficiente, no cuando estés lleno.', 'Aquí no se cuentan calorías. Si un día tu cuerpo pide más, come.'],
+  },
+  // climb = las repeticiones suben una cada día (pica.js)
+  pica: {
+    name: 'Cuesta arriba', kind: 'long', stat: 'pathPica', days: 365, xpDay: 5, attr: 'cuerpo', icon: 'pica', climb: true,
+    tag: 'Flexiones pica: una más cada día del año', ask: 'task', task: 'flexiones pica', rule: 'keep', hint: 'Ej: flexiones pica',
+    how: ['El 1 de enero haces 1, el 15 haces 15 y el 2 de febrero, 33. Así hasta donde llegues.', 'Puedes hacerlas de una vez o en series a lo largo del día.', 'Si un hombro o una muñeca duele, para y descansa. No pierdes lo hecho.'],
   },
   own: {
     name: '', kind: 'long', stat: 'pathOwn', days: 30, xpDay: 5, attr: 'disciplina', icon: 'own',
@@ -94,7 +102,7 @@ const newPaths = () => ({ v: 2, active: [], best: {}, log: [], today: {}, cfg: {
 /** Pasa los datos de la primera versión de los senderos a la actual. */
 function migratePaths(st) {
   const o = st.paths;
-  if (o?.v === 2) { st.paths = { ...newPaths(), ...o }; return; }
+  if (o?.v === 2) { st.paths = { ...newPaths(), ...o }; seedClimb(st); return; }
   const p = st.paths = newPaths();
   if (!o) return;
   p.log = o.log || [];
@@ -107,6 +115,7 @@ function migratePaths(st) {
   } else if (a?.id === 'hara') p.active.push(newLong('hara', { start: a.start, marks: { ...a.ans } }));
   if (o.gaman) p.today.gaman = { date: o.gaman.date };
   if (o.shoku) p.today.shokunin = { date: o.shoku.date, task: o.shoku.task };
+  seedClimb(st);
 }
 const paths = () => S.paths;
 const hourNow = () => new Date().getHours();
@@ -151,7 +160,7 @@ function pathsOfDay(d, skipId) {
 /* ======================= Senderos largos ======================= */
 function newLong(id, over = {}) {
   const { name, task, days, rule, ask, attr, icon: ic } = PATHS[id];
-  return { key: uid(), id, name, task, days, rule, ask, attr, icon: ic, hour: NIGHT_HOUR, wd: [], base: 0, start: today(), marks: {}, off: [], prev: 0, ...over };
+  return { key: uid(), id, name, task, days, rule, ask, attr, icon: ic, hour: NIGHT_HOUR, wd: [], base: 0, start: today(), marks: {}, off: [], prev: 0, ...(PATHS[id].climb ? { reps: {} } : {}), ...over };
 }
 const findLong = key => paths().active.find(a => a.key === key);
 const isPaused = a => a.off.some(([, to]) => !to);
@@ -171,12 +180,14 @@ function longCount(a) {
   return n + a.base;
 }
 const yesterdayOpen = a => { const y = addDays(today(), -1); return graceOpen() && y >= a.start && a.marks[y] === undefined && !dayOff(a, y); };
+/** Lo que tocaba un día: la tarea tal cual o, si sube, con su número. */
+const taskOn = (a, d) => isClimb(a) ? climbText(a, climbTarget(a, d)) : a.task;
 function setMark(a, d, v) {
   const was = a.marks[d];
   if (v === undefined) delete a.marks[d]; else a.marks[d] = v;
   const L = dayLog(d);
   L.paths ||= {};
-  if (v === undefined) delete L.paths[a.key]; else L.paths[a.key] = `${a.name}: ${a.task}${a.ask === 'night' ? (v ? ' Sí' : ' No') : v ? '' : ' (no)'}`;
+  if (v === undefined) delete L.paths[a.key]; else L.paths[a.key] = `${a.name}: ${taskOn(a, d)}${a.ask === 'night' ? (v ? ' Sí' : ' No') : v ? '' : ' (no)'}`;
   // En las preguntas el XP es por responder con sinceridad; en las tareas, por hacerlas.
   const paid = x => a.ask === 'night' ? x !== undefined : x === true;
   const diff = paid(v) - paid(was);
@@ -187,7 +198,7 @@ function setMark(a, d, v) {
 }
 function touchLong(a) {
   a.prev = longCount(a);
-  paths().best[a.id] = Math.max(paths().best[a.id] || 0, a.prev);
+  paths().best[a.id] = Math.max(paths().best[a.id] || 0, isClimb(a) ? climbRecord(a) : a.prev);
 }
 /** Al cerrar el día: avisa si una cuenta ha vuelto a cero y descarta retos de un día caducados. */
 function closePaths() {
@@ -217,7 +228,9 @@ function longToday(a) {
   const t = today(), y = addDays(t, -1), k = `data-k="${a.key}"`;
   if (isPaused(a)) return `<div class="row between"><span class="muted">En pausa. No pierdes nada.</span><button class="btn" data-sd="pause" ${k}>Reanudar</button></div>`;
   const ask = (d, title) => `<p class="path-q">${title}</p><div class="row"><button class="btn grow ${a.marks[d] === true ? 'ghost' : a.marks[d] === false ? '' : 'ghost'}" aria-pressed="${a.marks[d] === false}" data-sd="mark" ${k} data-d="${d}" data-v="0">No</button><button class="btn grow ${a.marks[d] === false ? 'ghost' : ''}" aria-pressed="${a.marks[d] === true}" data-sd="mark" ${k} data-d="${d}" data-v="1">Sí</button></div>`;
-  if (yesterdayOpen(a)) return ask(y, a.ask === 'night' ? `Ayer: <b>${esc(a.task)}</b>` : `¿Hiciste ayer <b>${esc(a.task)}</b>?`);
+  const late = yesterdayOpen(a) ? ask(y, a.ask === 'night' ? `Ayer: <b>${esc(a.task)}</b>` : `¿Hiciste ayer <b>${esc(taskOn(a, y))}</b>?`) : '';
+  if (isClimb(a)) return late ? `${late}<div class="climb-gap"></div>${climbToday(a)}` : climbToday(a);
+  if (late) return late;
   if (a.ask === 'task') {
     const done = a.marks[t] === true;
     return `<button class="mission path-mission ${done ? 'done' : ''}" aria-pressed="${done}" data-sd="mark" ${k} data-d="${t}" data-v="${done ? '' : '1'}"><span class="check">✓</span><span class="grow"><span class="m-name">${esc(a.task)}</span>
@@ -227,20 +240,17 @@ function longToday(a) {
   if (hourNow() >= a.hour || ui.askNow === a.key) return ask(t, `<b>${esc(a.task)}</b>`);
   return `<div class="row between"><span class="muted">Te lo pregunto a partir de las ${a.hour}:00.</span><button class="btn ghost" data-sd="ask-now" ${k}>Responder ya</button></div>`;
 }
-function longPanel(a, full) {
+function longPanel(a) {
   const n = longCount(a), k = `data-k="${a.key}"`, pct = Math.min(100, n / a.days * 100);
-  const cells = full && a.days <= 200 ? `<div class="path-cells" style="grid-template-columns:repeat(${a.days <= 40 ? 10 : 20},1fr)" aria-hidden="true">${Array.from({ length: a.days }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>`
+  const cells = a.days <= 200 ? `<div class="path-cells" style="grid-template-columns:repeat(${a.days <= 40 ? 10 : 20},1fr)" aria-hidden="true">${Array.from({ length: a.days }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>`
     : `<div class="mini-bar" style="margin-bottom:12px" aria-hidden="true"><i style="width:${pct}%"></i></div>`;
-  let extra = '';
-  if (full) {
-    const days = Array.from({ length: 14 }, (_, i) => addDays(today(), i - 13)).filter(d => d >= a.start);
-    extra = `<details class="path-more" ${ui.fixDays === a.key ? 'open' : ''}><summary data-sd="fix" ${k}>Corregir días</summary>
-        <div class="fix-days">${days.map(d => { const m = a.marks[d]; return `<button class="${m ? 'on' : m === false ? 'no' : ''}" aria-pressed="${!!m}" aria-label="${fmtDate(d)}: ${m ? 'hecho' : 'sin hacer'}" data-sd="mark" ${k} data-d="${d}" data-v="${m ? (a.ask === 'night' ? '0' : '') : '1'}"><small>${WEEKDAYS[parseDate(d).getDay()]}</small>${parseDate(d).getDate()}</button>`; }).join('')}</div></details>
-      <p class="muted small">${a.rule === 'zero' ? 'Si fallas, vuelve a cero' : 'Si fallas, no pierdes nada'} · Mejor marca: ${Math.max(paths().best[a.id] || 0, n)}</p>
+  const days = Array.from({ length: 14 }, (_, i) => addDays(today(), i - 13)).filter(d => d >= a.start);
+  const extra = `${!days.length ? '' : `<details class="path-more" ${ui.fixDays === a.key ? 'open' : ''}><summary data-sd="fix" ${k}>Corregir días</summary>
+        <div class="fix-days">${days.map(d => { const m = a.marks[d]; return `<button class="${m ? 'on' : m === false ? 'no' : ''}" aria-pressed="${!!m}" aria-label="${fmtDate(d)}: ${m ? 'hecho' : 'sin hacer'}" data-sd="mark" ${k} data-d="${d}" data-v="${m ? (a.ask === 'night' ? '0' : '') : '1'}"><small>${WEEKDAYS[parseDate(d).getDay()]}</small>${parseDate(d).getDate()}</button>`; }).join('')}</div></details>`}
+      <p class="muted small">${isClimb(a) ? 'Si fallas un día, el número sigue subiendo y conservas lo hecho' : a.rule === 'zero' ? 'Si fallas, vuelve a cero' : 'Si fallas, no pierdes nada'}${isClimb(a) ? '' : ` · Mejor marca: ${Math.max(paths().best[a.id] || 0, n)}`}</p>
       <div class="row"><button class="btn ghost grow" data-sd="edit-long" ${k}>Personalizar</button>${isPaused(a) || PATHS[a.id].fixedRule ? '' : `<button class="btn ghost grow" data-sd="pause" ${k}>Pausar</button>`}</div>`;
-  }
-  return `<div class="panel path-panel" style="--pc:${ATTR_COLOR[a.attr]}">${full ? pathScene(a.icon, n / a.days) : ''}<div class="row between"><p class="sys-title">${esc(a.name)}</p><b class="path-num" aria-label="${n} de ${a.days} días">${n}<small>/${a.days}</small></b></div>
-    ${cells}${longToday(a)}${extra}</div>`;
+  return `<div class="panel path-panel" style="--pc:${ATTR_COLOR[a.attr]}">${pathScene(a.icon, n / a.days)}<div class="row between"><p class="sys-title">${esc(a.name)}</p>${isClimb(a) ? '' : `<b class="path-num" aria-label="${n} de ${a.days} días">${n}<small>/${a.days}</small></b>`}</div>
+    ${isClimb(a) ? climbStats(a) : cells}${longToday(a)}${extra}</div>`;
 }
 function togglePause(a) {
   const open = a.off.find(x => !x[1]);
@@ -271,6 +281,7 @@ const pathHead = d => `${pathScene(d.icon)}<div class="row path-head"><span clas
 
 /** Empezar un sendero largo (id) o cambiar uno en marcha (key). */
 function longForm(id, key) {
+  if (id === 'pica' || (key && isClimb(findLong(key)))) { climbForm(key); return; }
   const a = key ? findLong(key) : newLong(id), def = PATHS[a.id];
   const wd = a.wd.length ? a.wd : [0, 1, 2, 3, 4, 5, 6];
   pathModal(a, key ? 'Personalizar' : 'Empezar', `${key ? '' : `${pathHead({ ...def })}${howList(def.how)}`}
@@ -490,30 +501,22 @@ function openPathById(id, d) {
   else if (PATHS[id]?.kind === 'long') longForm(id);
   else openDayPath(id, d);
 }
-const pathCard = (d, attrs, sub, status = '', cls = '') => `<button class="path-card ${cls}" style="--pc:${ATTR_COLOR[d.attr]}" ${attrs}><span class="path-ico">${icon(d.icon)}</span><span class="grow"><b>${esc(d.name)}</b><span class="muted">${esc(sub)}</span>${status ? `<span class="path-st">${status}</span>` : ''}</span><span class="muted" aria-hidden="true">›</span></button>`;
+const pathCard = (d, attrs, sub, status = '') => `<button class="path-card" style="--pc:${ATTR_COLOR[d.attr]}" ${attrs}><span class="path-ico">${icon(d.icon)}</span><span class="grow"><b>${esc(d.name)}</b><span class="muted">${esc(sub)}</span>${status ? `<span class="path-st">${status}</span>` : ''}</span><span class="muted" aria-hidden="true">›</span></button>`;
 const addButton = (sd, text) => `<button class="btn ghost block" data-sd="${sd}" ${sd === 'open' ? 'data-id="own"' : ''}>＋ ${text}</button>`;
+const gambaruCard = b => pathCard({ name: b.name, attr: 'disciplina', icon: 'gambaru' }, `data-act="open-boss" data-id="${b.id}"`, b.belief, `${b.hp}/${b.maxHp} HP`);
 function pathsSection() {
   const p = paths(), t = today();
   const times = id => { const n = p.log.filter(x => x.id === id).length; return n ? `Hecho ${n === 1 ? '1 vez' : `${n} veces`}` : ''; };
-  const long = ['shugyo', 'hara'].map(id => pathCard(PATHS[id], `data-sd="open" data-id="${id}"`, PATHS[id].tag, times(id))).join('');
+  const long = ['pica', 'shugyo', 'hara'].filter(id => !PATHS[id].climb || !p.active.some(isClimb)).map(id => pathCard(PATHS[id], `data-sd="open" data-id="${id}"`, PATHS[id].tag, times(id))).join('');
   const day = dayIds().map(id => { const d = dayDef(id); return pathCard(d, `data-sd="open" data-id="${id}"`, dayTag(d), dayRunning(id) ? 'En marcha' : pathDone(id, t) ? 'Hecho hoy' : times(id)); }).join('');
-  const boss = liveGambaru().map(b => pathCard({ name: b.name, attr: 'disciplina', icon: 'gambaru' }, `data-act="open-boss" data-id="${b.id}"`, b.belief, `${b.hp}/${b.maxHp} HP`)).join('');
+  const boss = liveGambaru().map(gambaruCard).join('');
   const panel = (title, body) => `<div class="panel"><p class="sys-title">${title}</p>${body}</div>`;
   const log = p.log.slice(0, 15).map(x => `<div class="log-item">✓ ${esc(x.name || PATHS[x.id]?.name)}: ${esc(x.text)}${x.note ? ` · ${esc(x.note)}` : ''} <span class="muted">· ${fmtDate(x.date)}</span></div>`).join('');
-  return `${p.active.map(a => longPanel(a, true)).join('')}
+  return `${p.active.map(longPanel).join('')}
     ${panel('Varios días', long + addButton('open', 'Crear el mío'))}
     ${panel('De un día', day + addButton('new-day', 'Crear el mío'))}
     ${panel('Jefe', boss + pathCard(PATHS.gambaru, 'data-sd="open" data-id="gambaru"', PATHS.gambaru.tag, times('gambaru')))}
     ${log ? `<div class="panel gold"><p class="sys-title">Completados</p>${log}</div>` : ''}`;
-}
-/** En Misiones: los senderos largos en marcha y los retos de un día empezados. */
-function pathsToday() {
-  const p = paths(), t = today();
-  return p.active.map(a => longPanel(a, false)).join('') + Object.entries(p.today).map(([id, x]) => {
-    const d = dayDef(id);
-    if (!d) return '';
-    return pathCard(d, `data-sd="open" data-id="${id}"`, x.date < t ? 'Ayer: ¿cómo fue?' : d.allday ? (hourNow() >= d.hour ? '¿Cómo ha ido hoy?' : 'En marcha hoy') : x.task || dayTag(d), '', 'solo');
-  }).join('');
 }
 
 /* ======================= Eventos ======================= */
@@ -523,7 +526,7 @@ document.addEventListener('click', e => {
   const { id, d, k, v } = el.dataset, a = k && findLong(k);
   switch (el.dataset.sd) {
     case 'open': openPathById(id); break;
-    case 'mark': if (a) setMark(a, d, v === '' ? undefined : v === '1'); break;
+    case 'mark': if (a) (isClimb(a) ? climbMark : setMark)(a, d, v === '' ? undefined : v === '1'); break;
     case 'ask-now': ui.askNow = k; render(); break;
     case 'fix': ui.fixDays = ui.fixDays === k ? null : k; break;
     case 'pause': if (a) togglePause(a); break;

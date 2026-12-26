@@ -795,7 +795,6 @@ html.arc .panel.yd { border-left-color: var(--amber); }
 .path-ico { flex: none; width: 46px; height: 46px; display: grid; place-items: center; background: var(--pc); color: var(--ink); border: 2px solid var(--ink); border-radius: 3px; }
 .path-ico .path-svg { width: 30px; height: 30px; }
 .path-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px; margin-bottom: 10px; background: var(--card2); color: var(--text); border: 2px solid var(--ink); border-radius: 3px; box-shadow: 3px 3px 0 var(--ink); cursor: pointer; }
-.path-card.solo { margin-bottom: 16px; background: var(--card); }
 .path-card:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
 .path-card b { display: block; font-family: var(--display); font-weight: 400; font-size: 16px; line-height: 1.2; }
 .path-card .grow .muted { display: block; margin-top: 2px; }
@@ -1015,3 +1014,21 @@ html.no-anim .path-scene * { animation: none !important; }
 @keyframes impwave { to { transform: translateX(-50%); } }
 html.no-anim .wave i { animation: none; }
 @media (prefers-reduced-motion: reduce) { .wave i { animation: none; } }
+
+/* ---------- Desafíos activos y flexiones pica ---------- */
+.challenges .path-card:last-child { margin-bottom: 0; }
+.ch-item { padding: 0 0 0 10px; margin-bottom: 16px; }
+.ch-item:last-child { margin-bottom: 0; }
+.ch-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin-bottom: 8px; padding: 0; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ch-head b { font-family: var(--display); font-weight: 400; font-size: 16px; line-height: 1.2; }
+.ch-head .path-ico { width: 36px; height: 36px; }
+.ch-head .path-ico .path-svg { width: 24px; height: 24px; }
+.climb-bar { margin: 10px 0 0; }
+.climb-set { display: grid; grid-template-columns: 52px 1fr 52px; gap: 8px; margin-top: 10px; }
+.climb-set .btn { padding-left: 0; padding-right: 0; }
+.climb-sets { margin-top: 6px; }
+.climb-sets .link-btn { width: auto; margin: 0; min-height: 44px; }
+.climb-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.climb-stats span { font-size: 12px; color: var(--muted); }
+.climb-stats b { display: block; font-family: var(--display); font-weight: 400; font-size: 24px; line-height: 1.1; color: var(--pc); }
+.climb-gap { height: 12px; }
