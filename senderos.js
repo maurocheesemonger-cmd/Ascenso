@@ -155,8 +155,8 @@ function newLong(id, over = {}) {
 }
 const findLong = key => paths().active.find(a => a.key === key);
 const isPaused = a => a.off.some(([, to]) => !to);
-/** Días que no tocan: fuera de los días elegidos o en pausa. */
-const dayOff = (a, d) => (a.wd.length > 0 && !a.wd.includes(parseDate(d).getDay())) || a.off.some(([from, to]) => d >= from && (!to || d < to));
+/** Días que no tocan: fuera de los días elegidos, en pausa o en tregua (menos Shugyo, que no perdona). */
+const dayOff = (a, d) => (!PATHS[a.id].fixedRule && inTruce(d)) || (a.wd.length > 0 && !a.wd.includes(parseDate(d).getDay())) || a.off.some(([from, to]) => d >= from && (!to || d < to));
 /** Días conseguidos. Se calcula siempre desde lo marcado, así corregir un día recupera la cuenta. */
 function longCount(a) {
   if (a.rule === 'keep') return a.base + Object.values(a.marks).filter(Boolean).length;

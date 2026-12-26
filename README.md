@@ -15,8 +15,16 @@ Los jefes se dibujan con código en `jefes.js` y las escenas (golpes, derrotas, 
 ## Arcos de estación
 Winter, Spring, Summer y Autumn Arc se eligen en Sistema → Arcos. Las fechas de cada estación en España se calculan en `arcos.js` y, al cambiar, sale un aviso en Misiones. Los tonos están en `styles.css`.
 
+## Empezar de cero
+La fecha prevista (`START_PLAN`) y la lista de preparación están en `arranque.js`. Volver al día 1 archiva lo anterior (`ritual.js`, Temporadas).
+
 ## Libros del mentor
 Cada libro está en `MENTOR_BOOKS` (`app.js`) con sus principios, preguntas, ejercicio del Kit y jefe; el dibujo del jefe va en `jefes.js`. Solo hay uno activo: los demás quedan en pausa con su vida y su página.
+
+## Días difíciles, rutinas, impulso y botín
+- `dias.js`: tregua (congela racha, castigos y programa), versión mínima, momento del día y rescate de la racha.
+- `rutinas.js`: rutinas encadenadas con temporizador y voz.
+- `impulso.js`: aguantar una tentación y cambiar monedas por premios propios.
 
 ## Copias de seguridad
 Sistema → Exportar. Guarda el `.json` en Archivos o iCloud.

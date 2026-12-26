@@ -969,3 +969,49 @@ html.no-anim .cine *::after, .cine.skip *, .cine.skip *::after { animation: none
 
 html.no-anim .path-scene * { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .path-scene * { animation: none !important; } }
+
+/* ---------- Arranque: preparar el día 1 ---------- */
+.prep { display: flex; align-items: center; gap: 12px; border-bottom: 1px dashed var(--line); }
+.prep .check { flex: none; width: 30px; height: 30px; }
+.prep.done .check { background: var(--amber); color: var(--ink); border-color: var(--ink); }
+.prep-go { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: 56px; padding: 8px 0; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.prep-go b { display: block; font-size: 15px; }
+.prep-go small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.start-day .dayhead { margin: 0; }
+.season-opt { gap: 12px; padding: 8px 0; }
+
+/* ======================= Días difíciles, rutinas, impulso y botín ======================= */
+.panel.truce { background: linear-gradient(180deg, color-mix(in srgb, var(--teal) 16%, var(--card)), var(--card)); border-left: 6px solid var(--teal); }
+.panel.rescue { border-left: 6px solid var(--orange); }
+.panel.rescue .sys-title { color: var(--orange); }
+.pill.rest-pill { background: var(--teal); color: var(--ink); font-size: 10px; padding: 7px 7px; }
+.mission.still { cursor: default; } .mission.still:active { transform: none; }
+.min-row { display: flex; align-items: center; gap: 8px; width: calc(100% - 66px); margin: -4px 12px 12px 54px; padding: 8px 10px; text-align: left; background: transparent; border: 2px dashed var(--line); border-radius: 3px; font-family: var(--mono); font-size: 11px; color: var(--muted); cursor: pointer; }
+.min-row span:last-child { color: var(--amber); font-weight: 700; }
+.yd .min-row { margin-top: 4px; }
+.m-cue { font-size: 13px; color: var(--teal); margin-top: 3px; }
+.slot-h { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 8px; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.slot-h.now { color: var(--text); }
+.slot-h b { background: var(--amber); color: var(--ink); padding: 2px 6px; border-radius: 2px; font-size: 10px; }
+.plan { padding: 14px 0; border-top: 1px dashed var(--line); }
+.quick { display: flex; gap: 8px; margin-bottom: 16px; }
+.quick button { flex: 1; padding: 10px 4px; background: var(--card); border: 2px solid var(--ink); border-radius: 3px; box-shadow: 3px 3px 0 var(--ink); font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.quick span { color: var(--amber); margin-right: 5px; } .quick b { color: var(--text); }
+.routine, .reward { background: var(--card2); border: 2px solid var(--ink); border-radius: 3px; padding: 12px; margin-bottom: 10px; }
+.reward .mini-bar { margin-top: 10px; } .reward.ready { border-color: var(--gold); }
+.cost { font-family: var(--mono); color: var(--gold); white-space: nowrap; }
+.coins { font-family: var(--display); font-size: 52px; line-height: 1; margin: 2px 0 10px; } .coins span { color: var(--gold); margin-right: 10px; }
+.run-name { font-family: var(--display); font-size: 26px; line-height: 1.15; text-align: center; margin: 8px 0 14px; overflow-wrap: anywhere; }
+.run-dots { display: flex; gap: 4px; } .run-dots i { flex: 1; height: 8px; background: var(--line); border: 1px solid var(--ink); }
+.run-dots .done { background: var(--good); } .run-dots .cur { background: var(--amber); } .run-dots .skip { opacity: .4; }
+.ru-step { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 8px; } .ru-step .btn { padding: 12px 9px; }
+.ru-step small { font-family: var(--mono); font-size: 10px; color: var(--teal); } .input.ru-min { width: 62px; padding: 11px 6px; text-align: center; }
+.imp-time { font-family: var(--display); font-size: 52px; text-align: center; margin-top: 10px; font-variant-numeric: tabular-nums; }
+.imp-line { text-align: center; min-height: 44px; margin: 8px 0 14px; }
+.wave { position: relative; height: 90px; overflow: hidden; border: 2px solid var(--ink); border-radius: 3px; background: #14110d; }
+.wave i { position: absolute; left: 0; bottom: 0; width: 200%; height: 100%; background: var(--violet); opacity: .55; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 90' preserveAspectRatio='none'%3E%3Cpath d='M0 45Q25 10 50 45T100 45T150 45T200 45V90H0Z'/%3E%3C/svg%3E") 0 0 / 50% 100%; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 90' preserveAspectRatio='none'%3E%3Cpath d='M0 45Q25 10 50 45T100 45T150 45T200 45V90H0Z'/%3E%3C/svg%3E") 0 0 / 50% 100%; animation: impwave 7s linear infinite; }
+.wave i + i { opacity: .35; background: var(--teal); bottom: -14px; animation-duration: 11s; animation-direction: reverse; }
+.wave.calm i { height: 45%; animation-duration: 20s; }
+@keyframes impwave { to { transform: translateX(-50%); } }
+html.no-anim .wave i { animation: none; }
+@media (prefers-reduced-motion: reduce) { .wave i { animation: none; } }
