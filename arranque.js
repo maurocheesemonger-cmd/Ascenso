@@ -18,6 +18,7 @@ function prepItems() {
   const age = backupAge();
   return [
     { id: 'habits', name: 'Misiones y Modo Duro', hint: `${hs.length} ${hs.length === 1 ? 'misión' : 'misiones'} · Modo Duro ${S.settings.hardMode ? 'activado' : 'desactivado'}` },
+    { id: 'plan', name: 'Plan B y momento de cada misión', auto: true, ok: hs.length > 0 && planReady() === hs.length, hint: `${planReady()} de ${hs.length} preparadas` },
     { id: 'goal', name: `Propósito principal de ${year}`, auto: true, ok: !!goal, hint: goal ? goal.title : 'Todavía no lo has elegido' },
     { id: 'train', name: 'Tus números de entreno', auto: true, ok: !!t.reviewed, hint: t.reviewed ? `Banca ${t.bench.kg} kg · ${t.pull.max} dominadas · ${t.dips.max} fondos` : 'Comprueba tus cargas en Pilares y pulsa «Están al día» en Hoy' },
     { id: 'challenge', name: 'Reto mensual de Miguel', auto: true, ok: !!t.challenge && !t.challenge.sample, hint: t.challenge?.sample ? 'Sigue puesto el de septiembre' : t.challenge?.title || 'Sin reto' },
@@ -54,6 +55,7 @@ function prepModal() {
 }
 function goPrep(id) {
   closeModal();
+  if (id === 'plan') { planModal(); return; }
   const to = { habits: ['system'], goal: ['goals'], train: ['focus', 'today'], challenge: ['focus', 'challenge'], boss: ['bosses'], backup: ['system'] }[id];
   ui.tab = to[0];
   if (to[1]) { ui.tool = 'workout'; ui.trv = to[1]; }

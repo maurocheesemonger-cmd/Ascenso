@@ -207,7 +207,7 @@ function completeMob(all) {
 function mobStreak() {
   let n = 0, d = today();
   if (!mobComplete(d)) d = addDays(d, -1);
-  while (mobComplete(d)) { n++; d = addDays(d, -1); }
+  while (mobComplete(d) || inTruce(d)) { if (mobComplete(d)) n++; d = addDays(d, -1); }
   return n;
 }
 function toggleDaily(kind) {

@@ -186,9 +186,12 @@ function defaultState() {
     lastProcessed: null,
     milestonesSeen: [],
     events: [],
-    stats: { habitsDone: 0, perfectDays: 0, reflections: 0, bossHits: 0, bossKills: 0, surprisesDone: 0, penaltiesDone: 0, focusSessions: 0, focusMinutes: 0, breathSessions: 0, meditSessions: 0, meditMinutes: 0, workouts: 0, booksDone: 0, journalEntries: 0, goalSteps: 0, goalsDone: 0, releases: 0, faces: 0, principlesApplied: 0, mentorAnswers: 0, pathShugyo: 0, pathHara: 0, pathSeiza: 0, pathShokunin: 0, pathGaman: 0, pathGambaru: 0, pathOwn: 0 },
+    stats: { habitsDone: 0, perfectDays: 0, reflections: 0, bossHits: 0, bossKills: 0, surprisesDone: 0, penaltiesDone: 0, focusSessions: 0, focusMinutes: 0, breathSessions: 0, meditSessions: 0, meditMinutes: 0, workouts: 0, booksDone: 0, journalEntries: 0, goalSteps: 0, goalsDone: 0, releases: 0, faces: 0, rescues: 0, routines: 0, impulses: 0, rewards: 0, principlesApplied: 0, mentorAnswers: 0, pathShugyo: 0, pathHara: 0, pathSeiza: 0, pathShokunin: 0, pathGaman: 0, pathGambaru: 0, pathOwn: 0 },
     achievements: {}, // id -> fecha
     paths: newPaths(), // senderos (senderos.js)
+    truces: [], awayNo: null, rescue: null, rescuedAt: null, // días difíciles (dias.js)
+    routines: [], routineRun: null, // rutinas encadenadas (rutinas.js)
+    impulse: null, impulses: [], loot: { coins: 0, rewards: [], log: [] }, // impulso.js
     focus: null,      // temporizador en curso { mode, minutes, startAt, endAt, attr, habitId }
   };
 }
@@ -343,8 +346,8 @@ function evolutionModal() {
 const dayMatches = (h, d) => !h.days || h.days.length === 0 || h.days.includes(parseDate(d).getDay());
 const activeHabits = d => S.habits.filter(h => h.createdAt <= d && (!h.archivedAt || h.archivedAt > d) && dayMatches(h, d));
 const dayLog = d => (S.log[d] ||= { done: {} });
-/** Misiones que cuentan para el día: diarias/por días, no semanales y no omitidas. */
-const requiredHabits = d => { const L = S.log[d] || {}; return activeHabits(d).filter(h => !h.perWeek && !L.skipped?.[h.id]); };
+/** Misiones que cuentan para el día: diarias/por días, no semanales y no omitidas. En tregua, ninguna. */
+const requiredHabits = d => { if (inTruce(d)) return []; const L = S.log[d] || {}; return activeHabits(d).filter(h => !h.perWeek && !L.skipped?.[h.id]); };
 const SKIPS_PER_WEEK = 1;
 function skipsThisWeek(t = today()) {
   const ws = weekStart(t); let n = 0;
@@ -361,16 +364,19 @@ function weekCount(h, d) {
 function habitStreak(h) {
   const t = today();
   if (h.perWeek) {
+    // las semanas con tregua piden menos veces, en proporción a los días que quedan
+    const need = ws => Math.ceil(h.perWeek * (7 - truceDays(ws, addDays(ws, 6))) / 7);
     let n = weekCount(h, t) >= h.perWeek ? 1 : 0;
     for (let ws = addDays(weekStart(t), -7); ws >= weekStart(h.createdAt); ws = addDays(ws, -7)) {
-      if (weekCount(h, addDays(ws, 6)) >= h.perWeek) n++; else break;
+      if (!need(ws)) continue;
+      if (weekCount(h, addDays(ws, 6)) >= need(ws)) n++; else break;
     }
     return { n, unit: 'sem' };
   }
   let n = S.log[t]?.done?.[h.id] ? 1 : 0;
   for (let d = addDays(t, -1); d >= h.createdAt; d = addDays(d, -1)) {
     if (!dayMatches(h, d) || S.log[d]?.skipped?.[h.id]) continue;
-    if (S.log[d]?.done?.[h.id]) n++; else break;
+    if (S.log[d]?.done?.[h.id]) n++; else if (inTruce(d)) continue; else break;
   }
   return { n, unit: 'd' };
 }
@@ -384,7 +390,8 @@ function processDays() {
   let d = S.lastProcessed ? addDays(S.lastProcessed, 1) : S.startDate;
   let missedRecently = false;
   // Si ayer quedó algo sin marcar, se deja abierto hasta las 12:00 para poder marcarlo.
-  const limit = yesterdayPending() ? addDays(yesterday, -1) : yesterday;
+  // Si has estado varios días fuera, no se cierra nada hasta que digas si fue una tregua.
+  const limit = awayPending() ? S.lastProcessed : yesterdayPending() ? addDays(yesterday, -1) : yesterday;
   while (d <= limit) {
     const hs = requiredHabits(d);
     const L = dayLog(d);
@@ -399,6 +406,7 @@ function processDays() {
         S.bestStreak = Math.max(S.bestStreak, S.streak);
       } else {
         if (S.streak > 0) addEvent(`Racha de ${S.streak} días perdida (${fmtDate(d)})`, 'down');
+        offerRescue(S.streak, d);
         S.streak = 0;
         if (S.settings.hardMode) {
           const lost = hs.filter(h => !L.done[h.id]).reduce((a, h) => a + DIFFS[h.diff].xp, 0)
@@ -415,7 +423,8 @@ function processDays() {
     if (parseDate(d).getDay() === 0) {
       const ws = weekStart(d);
       for (const h of S.habits.filter(x => x.perWeek && x.createdAt <= d && (!x.archivedAt || x.archivedAt > ws))) {
-        const daysActive = diffDays(h.createdAt > ws ? h.createdAt : ws, d) + 1;
+        const from = h.createdAt > ws ? h.createdAt : ws;
+        const daysActive = diffDays(from, d) + 1 - truceDays(from, d);
         const need = Math.ceil(h.perWeek * Math.min(7, daysActive) / 7);
         const got = weekCount(h, d);
         if (got < need && S.settings.hardMode) {
@@ -429,6 +438,7 @@ function processDays() {
     for (const s of Object.values(S.surprises)) {
       if (s.date === d && !s.done && !s.resolved) {
         s.resolved = true;
+        if (inTruce(d)) { s.truce = true; continue; } // no cuenta como fallo: volverá a salir si queda semana
         const fail = s.fail ?? TIERS[currentTier()].fail;
         gainXP(-fail, null, 0, true);
         addEvent(`Misión sorpresa fallida: −${fail} XP`, 'down');
@@ -438,7 +448,7 @@ function processDays() {
   }
   if (limit >= addDays(S.startDate, -1) && !(S.lastProcessed >= limit)) S.lastProcessed = limit;
   // Misión de castigo para hoy
-  if (missedRecently && S.settings.hardMode && !startIsToday()) { // el día de empezar de cero no se arrastran castigos
+  if (missedRecently && S.settings.hardMode && !startIsToday() && !inTruce(t)) { // el día de empezar de cero no se arrastran castigos
     const L = dayLog(t);
     if (!L.penalty) {
       L.penalty = { text: pick(PENALTY_MISSIONS), done: false };
@@ -454,7 +464,7 @@ function processDays() {
 /** Elige un día al azar de la semana (desde hoy hasta el domingo) para la misión sorpresa. */
 function ensureSurprise(t) {
   const wk = weekStart(t);
-  if (S.surprises[wk]) return;
+  if (inTruce(t) || (S.surprises[wk] && !S.surprises[wk].truce)) return;
   const sunday = addDays(wk, 6);
   const remaining = diffDays(t, sunday) + 1;
   const date = addDays(t, Math.floor(Math.random() * remaining));
@@ -478,6 +488,7 @@ function rollChallenge(sp, exclude) {
   Object.assign(sp, { text: m.t, attr: m.a, cat: m.c, path: m.path || null, tier: m.tier, xp: TIERS[m.tier].xp, fail: TIERS[m.tier].fail, bossId: boss ? boss.id : null, custom: !!m.id });
 }
 function todaysSurprise() {
+  if (inTruce(today())) return undefined;
   const sp = Object.values(S.surprises).find(s => s.date === today());
   if (sp && !sp.text) { rollChallenge(sp); save(); }
   return sp;
@@ -494,7 +505,7 @@ function rerollSurprise() {
   save(); render();
 }
 
-function programDay() { return S.startDate ? diffDays(S.startDate, today()) + 1 : 0; }
+function programDay() { return S.startDate ? programDayOf(today()) : 0; }
 
 function checkMilestones() {
   const pd = programDay();
@@ -510,19 +521,30 @@ function checkMilestones() {
 }
 
 /* ======================= Acciones ======================= */
-/** Marca o desmarca una misión del día t (hoy, o ayer si sigue abierto): XP, atributos y aviso de día perfecto. */
-function setHabitDone(h, done, t = today()) {
+/** Marca o desmarca una misión del día t (hoy, o ayer si sigue abierto): XP, atributos, monedas y aviso de día perfecto.
+ *  mini = se hizo la versión mínima. Marcarla entera después suma la diferencia. */
+function setHabitDone(h, done, t = today(), mini = false) {
   const L = dayLog(t);
-  const d = DIFFS[h.diff];
+  const wasMin = !!L.min?.[h.id];
   if (!done && L.done[h.id]) {
+    const g = habitGain(h, wasMin);
     delete L.done[h.id];
+    if (wasMin) delete L.min[h.id];
     S.stats.habitsDone = Math.max(0, S.stats.habitsDone - 1);
-    gainXP(-d.xp, h.attr, -d.pts);
+    gainXP(-g.xp, h.attr, -g.pts); addCoins(-g.coins, t);
+  } else if (done && L.done[h.id] && wasMin && !mini) {
+    const g = habitGain(h), m = habitGain(h, true);
+    delete L.min[h.id];
+    gainXP(g.xp - m.xp, h.attr, g.pts - m.pts); addCoins(g.coins - m.coins, t);
+    if (t === today()) tryRescue();
   } else if (done && !L.done[h.id]) {
+    const g = habitGain(h, mini);
     L.done[h.id] = true;
+    if (mini) (L.min ||= {})[h.id] = true;
     if (L.skipped) delete L.skipped[h.id];
     S.stats.habitsDone++;
-    gainXP(d.xp, h.attr, d.pts);
+    gainXP(g.xp, h.attr, g.pts); addCoins(g.coins, t);
+    if (t === today()) tryRescue();
     const hs = requiredHabits(t);
     if (hs.length && hs.every(x => L.done[x.id]) && !L.allDoneAnnounced) {
       L.allDoneAnnounced = true;
@@ -537,7 +559,7 @@ function toggleHabit(id, t = today()) {
   const h = S.habits.find(x => x.id === id);
   if (!h) return;
   const L = dayLog(t);
-  if (h.target) {
+  if (h.target && !L.min?.[id]) {
     L.prog ||= {};
     L.prog[id] = L.done[id] ? 0 : h.target;
   }
@@ -551,7 +573,7 @@ function addProgress(id, delta) {
   const L = dayLog(today());
   L.prog ||= {};
   L.prog[id] = Math.max(0, Math.min(h.target * 10, (L.prog[id] || 0) + delta));
-  setHabitDone(h, L.prog[id] >= h.target);
+  if (L.prog[id] >= h.target || !L.min?.[id]) setHabitDone(h, L.prog[id] >= h.target); // la mínima no se pierde por no llegar al objetivo
   save(); render();
 }
 function skipHabit(id) {
@@ -573,6 +595,7 @@ function completePenalty(t = today()) {
   S.stats.penaltiesDone++;
   gainXP(XP.penaltyDone, 'disciplina', 1);
   addEvent('Penalización cumplida', 'up');
+  if (t === today()) tryRescue();
   save(); render();
 }
 function completeSurprise(s = todaysSurprise()) {
@@ -581,7 +604,7 @@ function completeSurprise(s = todaysSurprise()) {
   if (s.path) recordPath(s.path, s.date, s.text);
   S.stats.surprisesDone++;
   const xp = s.xp ?? XP.surprise;
-  gainXP(xp, s.attr, 5);
+  gainXP(xp, s.attr, 5); addCoins(SURPRISE_COINS);
   addEvent(`Misión sorpresa completada: +${xp} XP`, 'up');
   const b = s.bossId && S.bosses.find(x => x.id === s.bossId && !x.defeatedAt);
   if (b) {
@@ -591,7 +614,7 @@ function completeSurprise(s = todaysSurprise()) {
     S.stats.bossHits++;
     toast(`¡Golpe crítico! −${BOSS_CRIT} HP a ${b.name}`);
     if (b.hp === 0) {
-      b.defeatedAt = today(); S.stats.bossKills++;
+      b.defeatedAt = today(); S.stats.bossKills++; addCoins(BOSS_COINS);
       addEvent(`Jefe derrotado: ${b.name}`, 'up');
       bossDownScene(b, `+${XP.bossKill} XP · Espíritu +5`);
       gainXP(XP.bossKill, 'espiritu', 5, true);
@@ -628,7 +651,7 @@ function damageBoss(b, dmg, text) {
   S.stats.bossHits++;
   if (b.hp === 0) {
     b.defeatedAt = today();
-    S.stats.bossKills++;
+    S.stats.bossKills++; addCoins(BOSS_COINS);
     addEvent(`Jefe derrotado: ${b.name}`, 'up');
     if (!sceneOpen()) closeModal(); // una subida de nivel en marcha no se corta
     const attr = b.kind === 'gambaru' ? 'disciplina' : 'espiritu';
@@ -693,7 +716,7 @@ function statusPanel() {
   const mini = Object.entries(ATTRS).map(([k, a]) => `<div class="mini"><span>${a.name.slice(0, 3)}</span><b>${S.attrs[k] || 0}</b></div>`).join('');
   return `<div class="topline">
       <div class="dayhead ${pd > PROGRAM_DAYS ? 'long' : ''}">${pd <= PROGRAM_DAYS ? `DÍA ${pd}<small>/${PROGRAM_DAYS}</small>` : 'DESPERTADO'}</div>
-      <div class="pills"><span class="pill fire">🔥 ${S.streak}</span><span class="pill">✦ ${S.xp}</span>${S.settings.hardMode ? '<span class="pill hard">DURO</span>' : ''}</div>
+      <div class="pills"><span class="pill fire">🔥 ${S.streak}</span><span class="pill">✦ ${S.xp}</span>${inTruce(today()) ? '<span class="pill rest-pill">TREGUA</span>' : S.settings.hardMode ? '<span class="pill hard">DURO</span>' : ''}</div>
     </div>
     <div class="panel hero r-${rk.r}">
       <div class="hero-grid"><div class="hero-info">
@@ -715,7 +738,8 @@ function renderMissions() {
   const prompt = REFLECTION_PROMPTS[diffDays('2026-01-01', t) % REFLECTION_PROMPTS.length];
   let html = statusPanel();
   html += startBanner();
-  if (!startIsToday() || S.settings.planOff) html += yesterdayPanel(); // el día 1 no hace falta cerrar ayer
+  if (!startIsToday() || S.settings.planOff) html += awayPanel() || yesterdayPanel(); // el día 1 no hace falta cerrar ayer
+  html += trucePanel() + rescuePanel();
   html += noticeBanner();
 
   if (L.penalty) {
@@ -737,7 +761,9 @@ function renderMissions() {
         ${sp.rerolled ? '<span class="muted small">Ya cambiado</span>' : `<button class="btn sm ghost" data-act="reroll">↻ Cambiar (−${REROLL_COST} XP)</button>`}</div>`}</div>`;
   }
 
+  html += routineBanner();
   html += missionsPanel(t, L);
+  html += quickRow();
   html += pathsToday();
   html += trainTodayPanel();
   html += mainGoalBanner();
@@ -824,8 +850,9 @@ function renderProgress() {
   const t = today();
   const pd = programDay();
   let cells = '';
+  const dates = programDates(), rested = truceDays(S.startDate, t);
   for (let i = 0; i < PROGRAM_DAYS; i++) {
-    const d = addDays(S.startDate, i);
+    const d = dates[i];
     let cls = '';
     if (d < t) {
       const sm = S.log[d]?.summary;
@@ -849,7 +876,7 @@ function renderProgress() {
     ${analyticsPanels()}
     <div class="panel"><p class="sys-title">El Despertar · 66 días</p>
       <div class="grid66">${cells}</div>
-      <p class="muted small" style="margin:10px 0 0">Toca un día para ver qué hiciste. Empezaste el ${fmtDate(S.startDate)} · Mejor racha: ${S.bestStreak} días · Jefes derrotados: ${defeated}</p></div>
+      <p class="muted small" style="margin:10px 0 0">Toca un día para ver qué hiciste. Empezaste el ${fmtDate(S.startDate)} · Mejor racha: ${S.bestStreak} días · Jefes derrotados: ${defeated}${rested ? ` · Días de tregua: ${rested}` : ''}</p></div>
     ${reflectionsPanel()}
     <div class="panel"><p class="sys-title">Atributos</p>${attrs}</div>
     ${emblemsPanel()}
@@ -868,7 +895,10 @@ function renderSystem() {
       <label class="f">Nombre de cazador</label><input class="input" id="p-name" value="${esc(S.profile.name)}">
       <label class="f">Objetivo principal</label><input class="input" id="p-goal" value="${esc(S.profile.goal)}">
       <button class="btn sm" style="margin-top:10px" data-act="save-profile">Guardar perfil</button></div>
-    <div class="panel"><div class="row between"><p class="sys-title">Misiones diarias</p><button class="btn sm" data-act="new-habit">＋ Añadir</button></div>${list}</div>
+    <div class="panel"><div class="row between"><p class="sys-title">Misiones diarias</p><button class="btn sm" data-act="new-habit">＋ Añadir</button></div>${list}
+      ${hs.length ? '<button class="btn ghost block sm" style="margin-top:10px" data-dd="plan">Plan B, momento y lugar de todas</button>' : ''}</div>
+    <div class="panel truce"><p class="sys-title">Tregua</p><p class="muted" style="margin-top:0">Enfermo o de viaje: congela racha, castigos y programa.</p>
+      <button class="btn block" data-dd="truce" ${inTruce(today()) ? 'disabled' : ''}>⚑ ${inTruce(today()) ? 'En tregua' : 'Pedir tregua'}</button></div>
     ${arcPanel()}
     ${animPanel()}
     ${surpriseSettingsPanel()}
@@ -899,6 +929,10 @@ function habitModal(id, goalId = '') {
     <div class="row"><input class="input" id="h-target" type="number" inputmode="numeric" min="1" value="${h.target || ''}" placeholder="Ej: 10" style="width:40%">
       <input class="input grow" id="h-unit" list="units" value="${esc(h.unit || '')}" placeholder="páginas, min...">
       <datalist id="units">${UNITS.map(u => `<option value="${u}">`).join('')}</datalist></div>
+    <label class="f" for="h-min">En un día malo, me vale con (opcional)</label><input class="input" id="h-min" maxlength="80" value="${esc(h.min || '')}" placeholder="Ej: 2 páginas">
+    <p class="muted small" style="margin:6px 0 0">Da la mitad de XP y salva la racha.</p>
+    <label class="f">Momento</label><div class="chips" id="h-slot">${slotChips(h.slot, '')}</div>
+    <label class="f" for="h-cue">Justo después de… y dónde (opcional)</label><input class="input" id="h-cue" maxlength="80" value="${esc(h.cue || '')}" placeholder="Ej: después del café, en el sofá">
     <label class="f">Frecuencia</label>
     <div class="chips" id="h-freq"><button class="chip ${weekly ? '' : 'on'}" data-v="days">Días concretos</button><button class="chip ${weekly ? 'on' : ''}" data-v="week">Veces por semana</button></div>
     <div id="h-days-wrap" class="${weekly ? 'hidden' : ''}" style="margin-top:8px"><div class="chips" id="h-days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="chip ${days.includes(i) ? 'on' : ''}" data-v="${i}">${WEEKDAYS[i]}</button>`).join('')}</div></div>
@@ -908,7 +942,7 @@ function habitModal(id, goalId = '') {
     <div class="row" style="margin-top:16px">${id ? `<button class="btn red sm" data-act="delete-habit" data-id="${id}">Eliminar</button>` : ''}<span class="grow"></span>
     <button class="btn ghost" data-act="close-modal">Cancelar</button><button class="btn" data-act="save-habit" data-id="${id || ''}">Guardar</button></div></div>`);
   const single = sel => document.querySelectorAll(`${sel} .chip`).forEach(c => c.onclick = () => { document.querySelectorAll(`${sel} .chip`).forEach(x => x.classList.remove('on')); c.classList.add('on'); });
-  single('#h-attr'); single('#h-diff'); single('#h-per'); single('#h-freq');
+  single('#h-attr'); single('#h-diff'); single('#h-per'); single('#h-freq'); single('#h-slot');
   document.querySelectorAll('#h-freq .chip').forEach(c => c.addEventListener('click', () => {
     document.getElementById('h-days-wrap').classList.toggle('hidden', c.dataset.v === 'week');
     document.getElementById('h-week-wrap').classList.toggle('hidden', c.dataset.v !== 'week');
@@ -931,7 +965,9 @@ function saveHabit(id) {
     if (days.length === 7) days = [];
   }
   const goalId = document.getElementById('h-goal')?.value || null;
-  const data = { name, attr, diff, days, perWeek, target, unit, goalId };
+  const min = document.getElementById('h-min').value.trim(), cue = document.getElementById('h-cue').value.trim();
+  const slot = document.querySelector('#h-slot .chip.on')?.dataset.v || '';
+  const data = { name, attr, diff, days, perWeek, target, unit, goalId, min, slot, cue };
   if (id) Object.assign(S.habits.find(x => x.id === id), data);
   else S.habits.push({ id: uid(), ...data, createdAt: today(), archivedAt: null });
   save(); closeModal(); render();
@@ -943,7 +979,7 @@ function deleteHabit(id) {
   if (h.createdAt === today()) S.habits = S.habits.filter(x => x.id !== id);
   else h.archivedAt = today();
   const L = S.log[today()];
-  if (L?.done[id]) { delete L.done[id]; S.stats.habitsDone = Math.max(0, S.stats.habitsDone - 1); gainXP(-DIFFS[h.diff].xp, h.attr, -DIFFS[h.diff].pts, true); }
+  if (L?.done[id]) { const g = habitGain(h, isMin(h)); delete L.done[id]; if (L.min) delete L.min[id]; S.stats.habitsDone = Math.max(0, S.stats.habitsDone - 1); gainXP(-g.xp, h.attr, -g.pts, true); addCoins(-g.coins); }
   save(); closeModal(); render();
 }
 
@@ -1267,6 +1303,11 @@ const ACHIEVEMENTS = [
   { id: 'release30', icon: '≈', name: 'Mochila ligera', desc: 'Suelta 30 emociones.', xp: 150, goal: 30, m: s => s.stats.releases },
   { id: 'face1', icon: '»', name: 'Un paso más', desc: 'Haz algo que estabas evitando.', xp: 20, goal: 1, m: s => s.stats.faces },
   { id: 'face30', icon: '»', name: 'Mente con callo', desc: 'Da 30 pasos más.', xp: 150, goal: 30, m: s => s.stats.faces },
+  { id: 'impulse1', icon: '◉', name: 'Manda la cabeza', desc: 'Aguanta un impulso.', xp: 20, goal: 1, m: s => s.stats.impulses },
+  { id: 'impulse30', icon: '◉', name: 'Marea baja', desc: 'Aguanta 30 impulsos.', xp: 150, goal: 30, m: s => s.stats.impulses },
+  { id: 'routine10', icon: '▶\uFE0E', name: 'Piloto automático', desc: 'Completa 10 rutinas.', xp: 80, goal: 10, m: s => s.stats.routines },
+  { id: 'rescue1', icon: '⚑', name: 'De vuelta', desc: 'Rescata una racha rota.', xp: 50, goal: 1, m: s => s.stats.rescues },
+  { id: 'reward1', icon: '⛁', name: 'Bien ganado', desc: 'Canjea tu primer premio.', xp: 20, goal: 1, m: s => s.stats.rewards },
   { id: 'principle10', icon: '✧', name: 'Alumno aplicado', desc: 'Aplica 10 principios del mentor.', xp: 80, goal: 10, m: s => s.stats.principlesApplied },
   { id: 'journal10', icon: '✎', name: 'Diario de a bordo', desc: 'Escribe 10 entradas en el diario.', xp: 60, goal: 10, m: s => s.stats.journalEntries },
   { id: 'seiza', icon: PATH_ICONS.seiza, name: 'Seiza', desc: 'Completa el reto Seiza.', xp: 30, goal: 1, m: s => s.stats.pathSeiza },
@@ -1563,25 +1604,29 @@ const TOOLS = [
   { k: 'release', name: 'Soltar', icon: '≈', color: 'var(--teal)' },
   { k: 'face', name: 'Un paso más', icon: '»', color: 'var(--rose)' },
   { k: 'paths', name: 'Senderos', icon: PATH_ICONS.shugyo, color: 'var(--orange)' },
+  { k: 'routine', name: 'Rutinas', icon: '▶\uFE0E', color: 'var(--amber)' },
+  { k: 'impulse', name: 'Impulso', icon: '◉', color: 'var(--violet)' },
+  { k: 'loot', name: 'Botín', icon: '⛁', color: 'var(--gold)' },
 ];
 function renderTools() {
   const tool = ui.tool || 'focus';
-  const live = { focus: S.focus && ['work', 'break', 'wait'].includes(S.focus.mode), medit: !!S.medit, workout: !!S.train?.active, face: !!S.mentor?.facing, paths: !!S.paths.active.length };
+  const live = { focus: S.focus && ['work', 'break', 'wait'].includes(S.focus.mode), medit: !!S.medit, workout: !!S.train?.active, face: !!S.mentor?.facing, paths: !!S.paths.active.length, routine: !!S.routineRun, impulse: !!S.impulse };
   const grid = `<div class="tools">${TOOLS.map(t => `<button class="tool ${tool === t.k ? 'on' : ''}" data-act="tool" data-t="${t.k}" style="--tc:${t.color}"><span class="ticon">${t.icon}</span><span>${t.name}</span>${live[t.k] ? '<i class="live"></i>' : ''}</button>`).join('')}</div>`;
-  const body = { focus: focusSection, medit: meditSection, breath: breathSection, workout: trainSection, read: readSection, journal: journalSection, mentor: mentorSection, release: releaseSection, face: faceSection, paths: pathsSection }[tool]();
+  const body = { focus: focusSection, medit: meditSection, breath: breathSection, workout: trainSection, read: readSection, journal: journalSection, mentor: mentorSection, release: releaseSection, face: faceSection, paths: pathsSection, routine: routineSection, impulse: impulseSection, loot: lootSection }[tool]();
+  if ((tool === 'routine' && S.routineRun) || (tool === 'impulse' && S.impulse)) return body + grid; // en marcha, el temporizador va primero
   return `<div class="dayhead" style="font-size:34px">HERRAMIENTAS</div>${grid}${body}`;
 }
-function tickTools() { tickMedit(); tickRest(); }
+function tickTools() { tickMedit(); tickRest(); tickRoutine(); tickImpulse(); }
 /** Aplica minutos u otra cantidad a una misión elegida: suma progreso si es medible, o la completa. */
 function creditHabit(habitId, amount, unit = 'min') {
   const h = habitId && S.habits.find(x => x.id === habitId);
   const L = dayLog(today());
-  if (!h || L.done[h.id] || !activeHabits(today()).some(x => x.id === h.id)) return '';
+  if (!h || (L.done[h.id] && !L.min?.[h.id]) || !activeHabits(today()).some(x => x.id === h.id)) return '';
   if (h.target && h.unit === unit) {
     addProgress(h.id, amount);
     return `<p>+${amount} ${esc(unit)} en <b>${esc(h.name)}</b>${dayLog(today()).done[h.id] ? ' ✓' : ''}</p>`;
   }
-  toggleHabit(h.id);
+  if (L.min?.[h.id]) upgradeMin(h.id); else toggleHabit(h.id);
   return `<p>Misión completada: <b>${esc(h.name)}</b></p>`;
 }
 function habitSelect(id, filter = () => true) {
@@ -2325,7 +2370,7 @@ function completionIn(days) {
   for (const h of S.habits.filter(x => x.perWeek)) {
     const act = days.filter(d => h.createdAt <= d && (!h.archivedAt || h.archivedAt > d));
     if (!act.length) continue;
-    const need = Math.ceil(h.perWeek * act.length / 7);
+    const need = Math.ceil(h.perWeek * act.filter(d => !inTruce(d)).length / 7);
     const got = act.filter(d => S.log[d]?.done?.[h.id]).length;
     req += need; done += Math.min(got, need);
   }
@@ -2335,11 +2380,13 @@ function habitPctIn(h, days) {
   const act = days.filter(d => h.createdAt <= d && (!h.archivedAt || h.archivedAt > d));
   if (h.perWeek) {
     if (!act.length) return null;
-    const need = Math.max(1, Math.ceil(h.perWeek * act.length / 7));
+    const asked = act.filter(d => !inTruce(d)).length;
+    if (!asked) return null;
+    const need = Math.max(1, Math.ceil(h.perWeek * asked / 7));
     const got = act.filter(d => S.log[d]?.done?.[h.id]).length;
     return { got, need, pct: Math.min(1, got / need) };
   }
-  const reqD = act.filter(d => dayMatches(h, d) && !S.log[d]?.skipped?.[h.id]);
+  const reqD = act.filter(d => dayMatches(h, d) && !inTruce(d) && !S.log[d]?.skipped?.[h.id]);
   if (!reqD.length) return null;
   const got = reqD.filter(d => S.log[d]?.done?.[h.id]).length;
   return { got, need: reqD.length, pct: got / reqD.length };
@@ -2402,7 +2449,7 @@ function analyticsPanels() {
 const freqLabel = h => h.perWeek ? `${h.perWeek}×/semana` : h.days?.length && h.days.length < 7 ? h.days.map(i => WEEKDAYS[i]).join(' ') : 'Diario';
 function missionCard(h, L, tab) {
   const d = DIFFS[h.diff];
-  const done = !!L.done[h.id];
+  const done = !!L.done[h.id], mini = !!L.min?.[h.id];
   const st = habitStreak(h);
   const prog = L.prog?.[h.id] || 0;
   const wk = h.perWeek ? weekCount(h, today()) : 0;
@@ -2413,13 +2460,15 @@ function missionCard(h, L, tab) {
       <div class="check">✓</div>
       <div class="grow">
         <div class="m-name">${esc(h.name)}</div>
-        ${goalTag(h)}<div class="m-meta">${st.n ? `<span class="streak">🔥 ${st.n}${st.unit}</span> ` : ''}${ATTRS[h.attr].icon} ${ATTRS[h.attr].name} · ${d.name} · ${freqLabel(h)}${h.perWeek ? ` · ${wk}/${h.perWeek} esta semana` : ''}${h.target ? ` · ${prog}/${h.target} ${esc(h.unit)}` : ''}</div>
+        ${h.cue ? `<div class="m-cue">↳ ${esc(h.cue)}</div>` : ''}${goalTag(h)}<div class="m-meta">${st.n ? `<span class="streak">🔥 ${st.n}${st.unit}</span> ` : ''}${ATTRS[h.attr].icon} ${ATTRS[h.attr].name} · ${d.name} · ${freqLabel(h)}${h.perWeek ? ` · ${wk}/${h.perWeek} esta semana` : ''}${h.target ? ` · ${prog}/${h.target} ${esc(h.unit)}` : ''}</div>
       </div>
-      <div class="xp-chip">+${d.xp}</div>
+      <div class="xp-chip">+${habitGain(h, mini).xp}</div>
     </div>
+    ${tab === 'pend' && h.min && !done ? `<button class="min-row" data-dd="min" data-id="${h.id}"><span class="grow">Mínimo: ${esc(h.min)}</span><span>+${habitGain(h, true).xp}</span></button>` : ''}
+    ${mini ? `<button class="min-row" data-dd="min-up" data-id="${h.id}"><span class="grow">Hiciste el mínimo. ¿Al final entera?</span><span>+${d.xp - habitGain(h, true).xp}</span></button>` : ''}
     ${h.target ? `<div class="m-prog"><div class="mini-bar"><i style="width:${pct}%"></i></div>
       ${tab === 'pend' || tab === 'done' ? `<button class="btn sm ghost" data-act="prog" data-id="${h.id}" data-d="-${step}">−${step}</button><button class="btn sm" data-act="prog" data-id="${h.id}" data-d="${step}">+${step}</button>` : ''}</div>` : ''}
-    ${tab === 'pend' && !h.perWeek ? `<button class="skip-link" data-act="skip" data-id="${h.id}">Omitir hoy</button>` : ''}
+    ${tab === 'pend' && !h.perWeek && !inTruce(today()) ? `<button class="skip-link" data-act="skip" data-id="${h.id}">Omitir hoy</button>` : ''}
     ${tab === 'skip' ? `<button class="skip-link" data-act="unskip" data-id="${h.id}">Recuperar</button>` : ''}
   </div>`;
 }
@@ -2433,7 +2482,7 @@ function missionsPanel(t, L) {
   const tab = ui.mtab || 'pend';
   const list = { pend, done, skip: skipped }[tab];
   const reqDone = req.filter(h => L.done[h.id]).length;
-  let html = `<div class="panel"><div class="row between"><p class="sys-title">Misión diaria</p><span class="muted small">${reqDone}/${req.length}</span></div>
+  let html = `<div class="panel"><div class="row between"><p class="sys-title">Misión diaria</p><span class="muted small">${inTruce(t) ? 'solo si te apetece' : `${reqDone}/${req.length}`}</span></div>
     <div class="tabs">
       <button class="tab ${tab === 'pend' ? 'on' : ''}" data-act="mtab" data-t="pend">Pendientes <b>${pend.length}</b></button>
       <button class="tab ${tab === 'done' ? 'on' : ''}" data-act="mtab" data-t="done">Hechas <b>${done.length}</b></button>
@@ -2442,8 +2491,9 @@ function missionsPanel(t, L) {
     </div>`;
   if (!all.length) html += `<p class="muted">Hoy no tienes misiones. Pulsa ＋ para crear una.</p>`;
   else if (!list.length) html += `<p class="muted">${tab === 'pend' ? 'Todo hecho por hoy. 💪' : tab === 'done' ? 'Aún no has completado ninguna.' : 'No has omitido nada.'}</p>`;
-  html += list.map(h => missionCard(h, L, tab)).join('');
-  if (tab === 'pend' && pend.length) html += `<p class="muted small" style="margin:8px 0 0">${S.settings.hardMode ? 'Modo Duro: lo que no completes hoy te restará XP mañana. ' : ''}Puedes omitir ${Math.max(0, SKIPS_PER_WEEK - skipsThisWeek())} misión más esta semana sin castigo.</p>`;
+  html += tab === 'pend' ? bySlot(list, h => missionCard(h, L, tab)) : list.map(h => missionCard(h, L, tab)).join('');
+  if (tab === 'pend' && pend.length && !planReady()) html += '<button class="btn ghost block sm" style="margin-top:4px" data-dd="plan">Dales momento y un plan B ›</button>';
+  if (tab === 'pend' && pend.length && !inTruce(t)) html += `<p class="muted small" style="margin:8px 0 0">${S.settings.hardMode ? 'Modo Duro: lo que no completes hoy te restará XP mañana. ' : ''}Puedes omitir ${Math.max(0, SKIPS_PER_WEEK - skipsThisWeek())} misión más esta semana sin castigo.</p>`;
   return html + '</div>';
 }
 
@@ -2465,9 +2515,9 @@ function surpriseSettingsPanel() {
 function surpriseHistoryPanel() {
   const t = today();
   const items = Object.entries(S.surprises).sort((a, b) => b[0].localeCompare(a[0]))
-    .filter(([, s]) => s.date <= t && (s.text || s.resolved)).slice(0, 12);
+    .filter(([, s]) => s.date <= t && !s.truce && (s.text || s.resolved)).slice(0, 12);
   const done = Object.values(S.surprises).filter(s => s.done).length;
-  const failed = Object.values(S.surprises).filter(s => s.resolved && !s.done).length;
+  const failed = Object.values(S.surprises).filter(s => s.resolved && !s.done && !s.truce).length;
   const rows = items.map(([, s]) => {
     const st = s.done ? '<span style="color:var(--good)">✓</span>' : s.resolved ? '<span style="color:var(--bad)">✗</span>' : '<span style="color:var(--gold)">⧗</span>';
     return `<div class="log-item">${st} ${esc(s.text || 'Reto no revelado')} <span class="muted">· ${fmtDate(s.date)}${s.tier ? ` · ${TIERS[s.tier].name}` : ''}</span></div>`;
