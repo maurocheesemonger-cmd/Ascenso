@@ -62,23 +62,24 @@ const PENALTY_MISSIONS = [
   '3 minutos de plancha (en las series que necesites)',
 ];
 
-// Retos sorpresa. tier: 1 suave · 2 medio · 3 duro · 4 extremo
+// Retos sorpresa: cosas que incomodan y convienen (idea del Reto 3 de «No me puedes lastimar»). Salen el mismo día, así que
+// tienen que poder empezarse a cualquier hora. tier: 1 suave · 2 medio · 3 duro · 4 extremo
 const CHALLENGE_CATS = {
   cuerpo: 'Cuerpo', mente: 'Mente', social: 'Social', negocio: 'Negocio', incomodidad: 'Incomodidad',
 };
 const CHALLENGES = [
-  { t: 'Camina 10.000 pasos', a: 'cuerpo', c: 'cuerpo', tier: 1 },
-  { t: 'Estira 15 minutos antes de dormir', a: 'cuerpo', c: 'cuerpo', tier: 1 },
-  { t: 'Entrena 60 minutos', a: 'cuerpo', c: 'cuerpo', tier: 2 },
+  { t: 'Sal a caminar 45 minutos sin móvil ni música, aunque no apetezca', a: 'cuerpo', c: 'cuerpo', tier: 1 },
+  { t: 'Estira 15 minutos esa parte del cuerpo que siempre te saltas', a: 'cuerpo', c: 'cuerpo', tier: 1 },
+  { t: 'Haz 30 minutos del ejercicio que menos te gusta, a ritmo suave', a: 'cuerpo', c: 'cuerpo', tier: 2 },
   { t: 'Ayuno de 18 horas', a: 'cuerpo', c: 'cuerpo', tier: 2 },
   { t: '100 flexiones a lo largo del día', a: 'cuerpo', c: 'cuerpo', tier: 3 },
   { t: 'Corre o camina rápido 10 km', a: 'cuerpo', c: 'cuerpo', tier: 3 },
   { t: 'Ayuno de 24 horas (solo agua, café o té)', a: 'cuerpo', c: 'cuerpo', tier: 4 },
   { t: '300 sentadillas + 200 flexiones hoy', a: 'cuerpo', c: 'cuerpo', tier: 4 },
-  { t: 'Lee 30 páginas', a: 'mente', c: 'mente', tier: 1 },
-  { t: 'Escribe 10 cosas que has logrado este año', a: 'mente', c: 'mente', tier: 1 },
+  { t: 'Lee 20 páginas de algo que te cuesta y llevas tiempo dejando', a: 'mente', c: 'mente', tier: 1 },
+  { t: 'Escribe 5 verdades sobre ti que no te gusta admitir', a: 'mente', c: 'mente', tier: 1 },
   { t: 'Aprende algo nuevo 1 hora y explícalo por escrito', a: 'mente', c: 'mente', tier: 2 },
-  { t: 'Medita 20 minutos seguidos', a: 'espiritu', c: 'mente', tier: 2 },
+  { t: 'Siéntate 20 minutos en silencio, sin móvil y sin hacer nada', a: 'espiritu', c: 'mente', tier: 2 },
   { t: 'Termina un libro corto o 100 páginas', a: 'mente', c: 'mente', tier: 3 },
   { t: '3 horas de trabajo profundo sin móvil', a: 'mente', c: 'mente', tier: 3 },
   { t: 'Día completo sin pantallas de ocio', a: 'disciplina', c: 'mente', tier: 4 },
@@ -101,11 +102,16 @@ const CHALLENGES = [
   { t: 'Publica contenido 3 veces hoy en tus canales', a: 'oficio', c: 'negocio', tier: 4 },
   { t: 'Ducha fría de 1 minuto', a: 'disciplina', c: 'incomodidad', tier: 1 },
   { t: 'Cero azúcar hoy', a: 'disciplina', c: 'incomodidad', tier: 1 },
+  { t: 'Haz entera la tarea de casa que más pereza te da', a: 'disciplina', c: 'incomodidad', tier: 1 },
+  { t: 'Plancha, friega u ordena eso que llevas días mirando de reojo', a: 'disciplina', c: 'incomodidad', tier: 1 },
+  { t: 'Haz ahora mismo lo que más pereza te dé de todo el día', a: 'disciplina', c: 'incomodidad', tier: 1 },
+  { t: 'Haz una cosa que evitas y, al terminar, otra más', a: 'disciplina', c: 'incomodidad', tier: 2 },
   { t: 'Día completo sin redes sociales', a: 'disciplina', c: 'incomodidad', tier: 2 },
   { t: 'Pide algo que normalmente no pedirías (ayuda, descuento, feedback)', a: 'espiritu', c: 'incomodidad', tier: 2 },
   { t: 'Ducha fría de 3 minutos', a: 'disciplina', c: 'incomodidad', tier: 3 },
+  { t: 'Tres cosas que evitas, una detrás de otra', a: 'disciplina', c: 'incomodidad', tier: 3 },
   { t: 'Haz hoy algo que te dé miedo y anótalo', a: 'espiritu', c: 'incomodidad', tier: 3 },
-  { t: 'Levántate a las 5:00 y empieza con tu misión más difícil', a: 'disciplina', c: 'incomodidad', tier: 4 },
+  { t: '2 horas seguidas con tu mayor debilidad, sin distracciones', a: 'disciplina', c: 'incomodidad', tier: 4 },
   { t: '24 horas sin móvil salvo llamadas', a: 'disciplina', c: 'incomodidad', tier: 4 },
 ];
 const TIERS = {
@@ -116,6 +122,8 @@ const TIERS = {
 };
 const RANK_TIER = { E: 1, D: 2, C: 2, B: 3, A: 3, S: 4 };
 const REROLL_COST = 30;
+const SURPRISES_PER_WEEK = 2, SURPRISE_FULL_WEEK = 4; // si quedan menos de 4 días de semana, solo sale una
+const OWN_CHALLENGE_CHANCE = 0.5, SURPRISE_MEMORY = 8; // hasta la mitad de las veces sale de tu lista; no se repiten los 8 últimos
 const BOSS_CHALLENGE_CHANCE = 0.35;
 const BOSS_CRIT = 40;
 
@@ -181,7 +189,7 @@ function defaultState() {
     habits: [],
     goals: [],
     log: {},        // fecha -> { done: {habitId: true}, penalty, reflection, summary }
-    surprises: {},  // lunes de la semana -> { date, text, attr, done, resolved }
+    surprises: {},  // lunes de la semana (la segunda, con #2) -> { date, text, attr, done, resolved }
     bosses: [],
     lastProcessed: null,
     milestonesSeen: [],
@@ -461,28 +469,39 @@ function processDays() {
   save();
 }
 
-/** Elige un día al azar de la semana (desde hoy hasta el domingo) para la misión sorpresa. */
+/** Reparte las misiones sorpresa de la semana en días al azar y distintos, desde hoy hasta el domingo. */
 function ensureSurprise(t) {
+  if (inTruce(t)) return;
   const wk = weekStart(t);
-  if (inTruce(t) || (S.surprises[wk] && !S.surprises[wk].truce)) return;
-  const sunday = addDays(wk, 6);
-  const remaining = diffDays(t, sunday) + 1;
-  const date = addDays(t, Math.floor(Math.random() * remaining));
-  // El reto concreto se decide el mismo día (según tu rango y jefes de ese momento).
-  S.surprises[wk] = { date, done: false, resolved: false };
+  const slots = Array.from({ length: SURPRISES_PER_WEEK }, (_, i) => i ? `${wk}#${i + 1}` : wk);
+  const live = slots.filter(k => S.surprises[k] && !S.surprises[k].truce); // las que cayeron en tregua se vuelven a sortear
+  const left = diffDays(t, addDays(wk, 6)) + 1;
+  const want = left >= SURPRISE_FULL_WEEK ? SURPRISES_PER_WEEK : 1;
+  const used = live.map(k => S.surprises[k].date);
+  // Si la semana ya tenía alguna, la que falta sale a partir de mañana, no a mitad de hoy.
+  const days = Array.from({ length: left }, (_, i) => addDays(t, i)).filter(d => !used.includes(d) && !(live.length && d === t));
+  for (const k of slots.filter(x => !live.includes(x)).slice(0, Math.max(0, want - live.length))) {
+    if (!days.length) break;
+    const [date] = days.splice(Math.floor(Math.random() * days.length), 1);
+    // El reto concreto se decide el mismo día (según tu rango y jefes de ese momento).
+    S.surprises[k] = { date, done: false, resolved: false };
+  }
   const keys = Object.keys(S.surprises).sort();
-  while (keys.length > 52) delete S.surprises[keys.shift()];
+  while (keys.length > 52 * SURPRISES_PER_WEEK) delete S.surprises[keys.shift()];
 }
 const currentTier = () => RANK_TIER[rankFor(levelInfo(S.xp).lvl).r];
-/** Elige el reto: categorías activas, dificultad de tu rango, retos propios y, a veces, ligado a un jefe. */
+/** Elige el reto: tu lista de lo que incomoda o los de tu rango en las categorías activas y, a veces, ligado a un jefe. */
 function rollChallenge(sp, exclude) {
   const tier = currentTier();
   const cats = S.settings.surpriseCats?.length ? S.settings.surpriseCats : Object.keys(CHALLENGE_CATS);
-  const custom = (S.customChallenges || []).filter(c => cats.includes(c.c)).map(c => ({ ...c, tier }));
-  let pool = [...CHALLENGES.filter(c => cats.includes(c.c) && c.tier === tier), ...pathChallenges().filter(c => cats.includes(c.c)), ...custom];
-  if (!pool.length) pool = CHALLENGES.filter(c => c.tier === tier);
-  const filtered = pool.filter(c => c.t !== exclude);
-  const m = pick(filtered.length ? filtered : pool);
+  const recent = Object.values(S.surprises).filter(s => s.text && s !== sp).sort((a, b) => b.date.localeCompare(a.date)).slice(0, SURPRISE_MEMORY).map(s => s.text);
+  const fresh = list => list.filter(c => c.t !== exclude && !recent.includes(c.t));
+  const own = fresh((S.customChallenges || []).map(c => ({ ...c, tier })));
+  const base = [...CHALLENGES.filter(c => cats.includes(c.c) && c.tier === tier), ...pathChallenges().filter(c => cats.includes(c.c))];
+  const pool = fresh(base);
+  const others = base.filter(c => c.t !== exclude);
+  const m = pick(own.length && (!pool.length || Math.random() < OWN_CHALLENGE_CHANCE) ? own
+    : pool.length ? pool : others.length ? others : CHALLENGES.filter(c => c.tier === tier));
   const alive = S.bosses.filter(b => !b.defeatedAt && b.kind !== 'gambaru' && !bossPaused(b)); // Gambaru solo cae terminándolo
   const boss = alive.length && Math.random() < BOSS_CHALLENGE_CHANCE ? pick(alive) : null;
   Object.assign(sp, { text: m.t, attr: m.a, cat: m.c, path: m.path || null, tier: m.tier, xp: TIERS[m.tier].xp, fail: TIERS[m.tier].fail, bossId: boss ? boss.id : null, custom: !!m.id });
@@ -755,7 +774,7 @@ function renderMissions() {
       ${boss ? `<div class="boss-link">☠ Reto de jefe: golpe crítico de −${BOSS_CRIT} HP a <b>${esc(boss.name)}</b></div>` : ''}
       <div class="mission ${sp.done ? 'done' : ''}" data-act="surprise">
         <div class="check">✓</div><div class="grow"><div class="m-name">${esc(sp.text)}</div>
-        <div class="m-meta">${ATTRS[sp.attr].icon} ${ATTRS[sp.attr].name}${sp.cat ? ` · ${CHALLENGE_CATS[sp.cat] || ''}` : ''} · ${sp.done ? 'Completada' : `Quedan <span class="timer" id="sp-timer">${timeLeft()}</span>`}</div></div>
+        <div class="m-meta">${ATTRS[sp.attr].icon} ${ATTRS[sp.attr].name}${sp.custom ? ' · De tu lista' : sp.cat ? ` · ${CHALLENGE_CATS[sp.cat] || ''}` : ''} · ${sp.done ? 'Completada' : `Quedan <span class="timer" id="sp-timer">${timeLeft()}</span>`}</div></div>
         <div class="xp-chip">+${xp}</div></div>
       ${sp.done ? '' : `<div class="row between" style="margin-top:8px"><span class="muted small">Si no la completas hoy: −${fail} XP.</span>
         ${sp.rerolled ? '<span class="muted small">Ya cambiado</span>' : `<button class="btn sm ghost" data-act="reroll">↻ Cambiar (−${REROLL_COST} XP)</button>`}</div>`}</div>`;
@@ -2183,7 +2202,16 @@ function faceSection() {
   return `<div class="panel" style="border-left:6px solid var(--rose)"><p class="sys-title">Un paso más</p>${panel}
       <p class="muted small">${left ? `+${FACE_XP} XP · Disciplina +1 (te quedan ${left} con XP hoy)` : 'XP de hoy ya ganado, pero sigue sirviendo'}${b ? ` · Daña más a ${esc(b.name)} cuanto más te cueste` : ''}</p>
       <p class="muted small" style="margin-bottom:0">Incomodidad sí, lesión no: si hay dolor, mareo o una molestia rara, se para. En el entreno manda el plan de Miguel.</p></div>
+    ${discomfortPanel()}
     ${recent ? `<div class="panel"><p class="sys-title">Últimos pasos</p>${recent}</div>` : ''}`;
+}
+/** La lista del Reto 3: lo que no gusta pero conviene. Es la misma que alimenta las misiones sorpresa (S.customChallenges). */
+function discomfortPanel() {
+  const rows = (S.customChallenges || []).map(c => `<div class="h-item"><div class="grow">${esc(c.t)}</div><button class="btn sm" data-act="list-face" data-id="${c.id}">Hoy</button><button class="btn sm ghost" data-act="del-challenge" data-id="${c.id}" aria-label="Quitar de la lista">✕</button></div>`).join('');
+  return `<div class="panel gold"><p class="sys-title">Lo que me incomoda</p>
+    <p class="muted" style="margin-top:0">Escribe lo que no te gusta hacer y sabes que te conviene. Dos días al azar por semana, el Sistema puede ponértelo como misión sorpresa.</p>
+    ${rows}
+    <div class="row" style="margin-top:10px;gap:8px"><input class="input grow" id="dl-text" maxlength="120" placeholder="Ej: planchar la ropa de la semana"><button class="btn" data-act="list-add" aria-label="Añadir a la lista">＋</button></div></div>`;
 }
 function faceGo() {
   const what = document.getElementById('face-what').value.trim();
@@ -2504,18 +2532,19 @@ function surpriseSettingsPanel() {
   const tier = currentTier();
   const custom = (S.customChallenges || []).map(c => `<div class="h-item"><div class="grow">${esc(c.t)}<div class="muted small">${CHALLENGE_CATS[c.c]}</div></div><button class="btn sm ghost" data-act="del-challenge" data-id="${c.id}">✕</button></div>`).join('');
   return `<div class="panel gold"><p class="sys-title">Retos sorpresa</p>
-    <p class="muted" style="margin-top:0">Un día al azar cada semana. Tu rango actual da retos de nivel <b>${TIERS[tier].name}</b> (+${TIERS[tier].xp} XP / −${TIERS[tier].fail} XP). Tus retos de un día de Kit › Senderos también pueden salir; allí eliges cuáles.</p>
+    <p class="muted" style="margin-top:0">Dos días al azar cada semana, para hacer algo que incomoda y te conviene. Tu rango actual da retos de nivel <b>${TIERS[tier].name}</b> (+${TIERS[tier].xp} XP / −${TIERS[tier].fail} XP). Tus retos de un día de Kit › Senderos también pueden salir; allí eliges cuáles.</p>
     <label class="f">Categorías</label>
     <div class="chips">${Object.entries(CHALLENGE_CATS).map(([k, n]) => `<button class="chip ${cats.includes(k) ? 'on' : ''}" data-act="cat-toggle" data-c="${k}">${n}</button>`).join('')}</div>
-    <label class="f">Tus propios retos</label>
-    ${custom || '<p class="muted small" style="margin:0 0 8px">Aún no has añadido ninguno.</p>'}
-    <input class="input" id="cc-text" placeholder="Ej: Cocinar sin mirar el móvil" style="margin-top:6px">
+    <label class="f">Tu lista: lo que me incomoda</label>
+    <p class="muted small" style="margin:0 0 8px">${custom ? 'Cuantas más cosas pongas, más sorpresas saldrán de aquí.' : 'Aún no has añadido nada. Lo que escribas podrá salirte como misión sorpresa.'}</p>
+    ${custom}
+    <input class="input" id="cc-text" maxlength="120" placeholder="Ej: planchar la ropa de la semana" style="margin-top:6px">
     <div class="row" style="margin-top:8px"><select class="input grow" id="cc-cat">${Object.entries(CHALLENGE_CATS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>
     <button class="btn" data-act="add-challenge">＋</button></div></div>`;
 }
 function surpriseHistoryPanel() {
   const t = today();
-  const items = Object.entries(S.surprises).sort((a, b) => b[0].localeCompare(a[0]))
+  const items = Object.entries(S.surprises).sort((a, b) => b[1].date.localeCompare(a[1].date))
     .filter(([, s]) => s.date <= t && !s.truce && (s.text || s.resolved)).slice(0, 12);
   const done = Object.values(S.surprises).filter(s => s.done).length;
   const failed = Object.values(S.surprises).filter(s => s.resolved && !s.done && !s.truce).length;
@@ -2548,7 +2577,7 @@ function renderOnboarding() {
       <p class="muted small">Puedes dejarlo vacío y crearlo más tarde.</p></div>`;
   return `${steps}<div class="panel danger"><p class="sys-title">Modo Duro</p>
       <p style="margin-top:0">Si lo activas:</p>
-      <p class="muted">· Las misiones que no completes te restan el XP que valían.<br>· Pierdes la racha.<br>· Al día siguiente aparece una misión de castigo.<br>· Además, un día al azar cada semana aparecerá una misión sorpresa.</p>
+      <p class="muted">· Las misiones que no completes te restan el XP que valían.<br>· Pierdes la racha.<br>· Al día siguiente aparece una misión de castigo.<br>· Además, dos días al azar cada semana aparecerá una misión sorpresa.</p>
       <div class="row between"><b>Activar Modo Duro</b><label class="switch"><input type="checkbox" id="ob-hard" ${o.hard ? 'checked' : ''}><span></span></label></div>
       <div class="row" style="margin-top:16px"><button class="btn ghost" data-act="ob-back">Atrás</button><button class="btn grow" data-act="ob-finish">Despertar</button></div></div>`;
 }
@@ -2681,7 +2710,7 @@ document.addEventListener('click', e => {
     case 'why-class': whyClassModal(); break;
     case 'penalty': completePenalty(); break;
     case 'surprise': { const sp = todaysSurprise(); if (sp?.path && !sp.done && dayDef(sp.path)) openPathById(sp.path); else completeSurprise(); break; }
-    case 'reroll': confirmModal('Cambiar reto', `Cambiar el reto de hoy por otro cuesta ${REROLL_COST} XP. Solo se puede una vez por semana.`, rerollSurprise, 'Cambiar'); break;
+    case 'reroll': confirmModal('Cambiar reto', `Cambiar el reto de hoy por otro cuesta ${REROLL_COST} XP. Cada reto solo se puede cambiar una vez.`, rerollSurprise, 'Cambiar'); break;
     case 'cat-toggle': {
       const all = Object.keys(CHALLENGE_CATS);
       let cats = S.settings.surpriseCats?.length ? [...S.settings.surpriseCats] : [...all];
@@ -2697,6 +2726,19 @@ document.addEventListener('click', e => {
       const a = { cuerpo: 'cuerpo', mente: 'mente', social: 'espiritu', negocio: 'oficio', incomodidad: 'disciplina' }[c];
       (S.customChallenges ||= []).push({ id: uid(), t, c, a });
       save(); toast('Reto añadido'); render(); break;
+    }
+    case 'list-add': {
+      const inp = document.getElementById('dl-text'), txt = inp.value.trim();
+      if (!txt) { toast('Escribe algo que te incomode', true); break; }
+      inp.value = '';
+      (S.customChallenges ||= []).push({ id: uid(), t: txt, c: 'incomodidad', a: 'disciplina' });
+      save(); toast('Añadido a tu lista'); render(); break;
+    }
+    case 'list-face': {
+      if (S.mentor?.facing) { toast('Termina antes el paso que tienes en marcha', true); break; }
+      ui.face = 'avoid'; render();
+      document.getElementById('face-what').value = (S.customChallenges || []).find(x => x.id === id)?.t || '';
+      window.scrollTo(0, 0); toast('Di cuánto te cuesta y a por ello'); break;
     }
     case 'del-challenge': S.customChallenges = (S.customChallenges || []).filter(x => x.id !== id); save(); render(); break;
     case 'save-reflection': saveReflection(document.getElementById('reflection').value); break;
