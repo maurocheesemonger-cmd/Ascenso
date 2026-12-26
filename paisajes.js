@@ -57,6 +57,13 @@ const SCENES = {
       return row(9, i => cane(12 + i * 37, 5, '#37614c', 0, i * 1.3)) + `<path d="M130 130L152 78H172L206 130Z" fill="#8fae86"/><path d="M130 130L152 78H156L142 130Z" fill="#6c8c68"/>`
         + [[14, 11], [58, 8], [96, 12], [226, 12], [266, 8], [302, 11]].map(([x, w], i) => cane(x, w, i % 2 ? '#7fae62' : '#5d8c50', 1, i * 1.9)).join('');
     } },
+  // azotea al amanecer con una figura en pica
+  pica: { sky: ['#16243a', '#6b4a63', '#f0a56b'], sun: [160, 74, 26, '#ffe2a6'], mist: '#f2bd8c', bits: ['fly', 12, '#ffe3b0'],
+    draw: () => hill([[30, 78], [90, 66], [170, 82], [250, 64], [300, 76]], '#4a3550')
+      + `<path d="M0 98V62H26V74H48V52H74V98ZM246 98V58H270V70H292V46H320V98Z" fill="#211a2c"/><g fill="#f7c777" class="ps-lamp"><path d="M8 70h5v6H8ZM56 60h5v6H56ZM64 74h5v6H64ZM254 66h5v6H254ZM300 56h5v6H300ZM308 72h5v6H308Z"/></g>
+      <path d="M0 98H320V130H0Z" fill="#33283a"/><path d="M0 98H320" stroke="#070605" stroke-width="3"/><path d="M0 112H320M60 98L36 130M160 98V130M260 98L284 130" stroke="#251c2c" stroke-width="2"/>
+      <g stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M122 107L137 82L160 46L180 78L198 106" stroke="#070605" stroke-width="17"/><path d="M160 46L180 78L198 106" stroke="#3d5a5c" stroke-width="11"/><path d="M137 82L160 46" stroke="#d9793f" stroke-width="12"/><path d="M122 107L137 82" stroke="#e8b48c" stroke-width="7"/><path d="M196 107H205" stroke="#efe2c4" stroke-width="6"/></g>
+      <circle cx="144" cy="96" r="8" fill="#e8c67a" stroke="#070605" stroke-width="2.5"/>` },
   // camino entre colinas hacia una estrella
   own: { sky: ['#171436', '#4a3a6c', '#d08a86'], sun: [172, 50, 9, '#fff0c0'], way: TRAIL, mist: '#e6b0a8', bits: ['fly', 14, '#ffe9b8'],
     draw: () => hill([[30, 70], [90, 60], [160, 72], [230, 58], [300, 70]], '#5a4470') + hill([[40, 92], [120, 74], [200, 78], [290, 88]], '#352a52')

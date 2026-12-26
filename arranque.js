@@ -15,6 +15,7 @@ function prepItems() {
   const hs = S.habits.filter(h => !h.archivedAt);
   const goal = S.goals.find(g => g.main && g.year === year && !g.doneAt);
   const own = S.bosses.filter(b => !b.kind && !b.bookId);
+  const climb = S.paths.active.find(isClimb);
   const age = backupAge();
   return [
     { id: 'habits', name: 'Misiones y Modo Duro', hint: `${hs.length} ${hs.length === 1 ? 'misión' : 'misiones'} · Modo Duro ${S.settings.hardMode ? 'activado' : 'desactivado'}` },
@@ -22,6 +23,7 @@ function prepItems() {
     { id: 'goal', name: `Propósito principal de ${year}`, auto: true, ok: !!goal, hint: goal ? goal.title : 'Todavía no lo has elegido' },
     { id: 'train', name: 'Tus números de entreno', auto: true, ok: !!t.reviewed, hint: t.reviewed ? `Banca ${t.bench.kg} kg · ${t.pull.max} dominadas · ${t.dips.max} fondos` : 'Comprueba tus cargas en Pilares y pulsa «Están al día» en Hoy' },
     { id: 'challenge', name: 'Reto mensual de Miguel', auto: true, ok: !!t.challenge && !t.challenge.sample, hint: t.challenge?.sample ? 'Sigue puesto el de septiembre' : t.challenge?.title || 'Sin reto' },
+    { id: 'climb', name: 'Reto de flexiones pica', auto: true, ok: !!climb, hint: climb ? `Preparado: 1 el ${dayMonth(climb.start)} y una más cada día` : 'Sin preparar' },
     { id: 'boss', name: 'La creencia que quieres romper', auto: true, ok: own.length > 0, hint: own.length ? own.map(b => b.name).join(', ') : 'Aún no has creado un jefe tuyo' },
     { id: 'backup', name: 'Copia de seguridad', auto: true, ok: age !== null && age <= 7, hint: age === null ? 'Todavía no has guardado ninguna' : age === 0 ? 'Guardada hoy' : `La última es de hace ${age} ${age === 1 ? 'día' : 'días'}` },
   ].map(x => x.auto ? x : { ...x, ok: !!S.settings.prep?.[x.id] });
@@ -56,9 +58,10 @@ function prepModal() {
 function goPrep(id) {
   closeModal();
   if (id === 'plan') { planModal(); return; }
-  const to = { habits: ['system'], goal: ['goals'], train: ['focus', 'today'], challenge: ['focus', 'challenge'], boss: ['bosses'], backup: ['system'] }[id];
+  const to = { habits: ['system'], goal: ['goals'], train: ['focus', 'today'], challenge: ['focus', 'challenge'], climb: ['focus'], boss: ['bosses'], backup: ['system'] }[id];
   ui.tab = to[0];
-  if (to[1]) { ui.tool = 'workout'; ui.trv = to[1]; }
+  if (id === 'climb') ui.tool = 'paths';
+  else if (to[1]) { ui.tool = 'workout'; ui.trv = to[1]; }
   if (id === 'goal') ui.gyear = +START_PLAN.slice(0, 4);
   render();
   if (id === 'backup') document.getElementById('import-file').closest('.panel').scrollIntoView({ block: 'center' });

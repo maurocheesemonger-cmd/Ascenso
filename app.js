@@ -186,7 +186,7 @@ function defaultState() {
     lastProcessed: null,
     milestonesSeen: [],
     events: [],
-    stats: { habitsDone: 0, perfectDays: 0, reflections: 0, bossHits: 0, bossKills: 0, surprisesDone: 0, penaltiesDone: 0, focusSessions: 0, focusMinutes: 0, breathSessions: 0, meditSessions: 0, meditMinutes: 0, workouts: 0, booksDone: 0, journalEntries: 0, goalSteps: 0, goalsDone: 0, releases: 0, faces: 0, rescues: 0, routines: 0, impulses: 0, rewards: 0, principlesApplied: 0, mentorAnswers: 0, pathShugyo: 0, pathHara: 0, pathSeiza: 0, pathShokunin: 0, pathGaman: 0, pathGambaru: 0, pathOwn: 0 },
+    stats: { habitsDone: 0, perfectDays: 0, reflections: 0, bossHits: 0, bossKills: 0, surprisesDone: 0, penaltiesDone: 0, focusSessions: 0, focusMinutes: 0, breathSessions: 0, meditSessions: 0, meditMinutes: 0, workouts: 0, booksDone: 0, journalEntries: 0, goalSteps: 0, goalsDone: 0, releases: 0, faces: 0, rescues: 0, routines: 0, impulses: 0, rewards: 0, principlesApplied: 0, mentorAnswers: 0, pathShugyo: 0, pathHara: 0, pathPica: 0, pathSeiza: 0, pathShokunin: 0, pathGaman: 0, pathGambaru: 0, pathOwn: 0 },
     achievements: {}, // id -> fecha
     paths: newPaths(), // senderos (senderos.js)
     truces: [], awayNo: null, rescue: null, rescuedAt: null, // días difíciles (dias.js)
@@ -761,10 +761,10 @@ function renderMissions() {
         ${sp.rerolled ? '<span class="muted small">Ya cambiado</span>' : `<button class="btn sm ghost" data-act="reroll">↻ Cambiar (−${REROLL_COST} XP)</button>`}</div>`}</div>`;
   }
 
+  html += activeChallenges();
   html += routineBanner();
   html += missionsPanel(t, L);
   html += quickRow();
-  html += pathsToday();
   html += trainTodayPanel();
   html += mainGoalBanner();
 
@@ -1316,6 +1316,7 @@ const ACHIEVEMENTS = [
   { id: 'gambaru', icon: PATH_ICONS.gambaru, name: 'Gambaru', desc: 'Termina algo que dejaste a medias.', xp: 100, goal: 1, m: s => s.stats.pathGambaru },
   { id: 'hara', icon: PATH_ICONS.hara, name: 'Hara Hachi Bu', desc: 'Completa el sendero Hara Hachi Bu.', xp: 100, goal: 1, m: s => s.stats.pathHara },
   { id: 'shugyo', icon: PATH_ICONS.shugyo, name: 'Shugyo', desc: 'Completa el sendero Shugyo.', xp: 500, goal: 1, m: s => s.stats.pathShugyo },
+  { id: 'pica33', icon: PATH_ICONS.pica, name: 'Cuesta arriba', desc: 'Haz 33 flexiones pica en un día.', xp: 100, goal: 33, m: s => s.paths.best.pica || 0 },
   { id: 'ownpath', icon: PATH_ICONS.own, name: 'Camino propio', desc: 'Completa un sendero o reto creado por ti.', xp: 100, goal: 1, m: s => s.stats.pathOwn },
   { id: 'lvl5', icon: 'G', name: `Rango ${RANKS[1].title}`, desc: 'Llega al nivel 5.', xp: 50, goal: 5, m: s => levelInfo(s.xp).lvl },
   { id: 'lvl10', icon: 'C', name: `Rango ${RANKS[2].title}`, desc: 'Llega al nivel 10.', xp: 100, goal: 10, m: s => levelInfo(s.xp).lvl },
