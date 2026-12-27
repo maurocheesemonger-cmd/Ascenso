@@ -741,7 +741,7 @@ function statusPanel(small = false) {
     </div>`;
   if (small) return `${top}<div class="panel hero hero-sm r-${rk.r}">
       <button class="hero-avatar" data-act="evolution" aria-label="Ver evolución">${myAvatar(li.lvl)}</button>
-      <button class="hero-go" data-tab="progress" aria-label="Ver tu progreso"><span class="row between"><b>LV ${li.lvl} <span class="rk-name">${esc(rk.title)}</span></b><span class="muted" aria-hidden="true">›</span></span>
+      <button class="hero-go" data-tab="progress" aria-label="Ver tu progreso"><span class="hero-name">${esc(S.profile.name || 'Cazador')}</span><span class="row between"><b>LV ${li.lvl} <span class="rk-name">${esc(rk.title)}</span></b><span class="muted" aria-hidden="true">›</span></span>
         <span class="segbar">${bar}</span><span class="muted small">${li.cur}/${li.need} XP para el nivel ${li.lvl + 1}</span></button></div>`;
   return `${top}
     <div class="panel hero r-${rk.r}">

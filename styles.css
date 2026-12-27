@@ -1046,11 +1046,12 @@ html.no-anim .wave i { animation: none; }
 .nav-row:disabled { opacity: .5; }
 .nav-row .switch { display: block; }
 .hero-sm { display: flex; align-items: center; gap: 14px; padding: 10px 12px; }
-.hero-sm .hero-avatar { flex: none; width: 66px; margin: 0; box-shadow: 2px 2px 0 var(--ink); }
+.hero-sm .hero-avatar { flex: none; width: 100px; margin: 0; box-shadow: 2px 2px 0 var(--ink); }
 .hero-go { flex: 1; min-width: 0; padding: 0; text-align: left; background: none; border: 0; cursor: pointer; }
-.hero-go b { font-family: var(--display); font-weight: 400; font-size: 20px; }
+.hero-go b { font-family: var(--display); font-weight: 400; font-size: 26px; line-height: 1.1; }
+.hero-name { display: block; margin-bottom: 4px; font-size: 15px; font-weight: 700; }
 .hero-go b .rk-name { font-weight: 400; font-size: 15px; margin-left: 4px; }
-.hero-go .segbar { margin: 8px 0 6px; }
+.hero-go .segbar { margin: 12px 0 8px; }
 .hero-go .small { display: block; }
 .modal-foot { position: sticky; bottom: 0; z-index: 2; margin: 14px -14px -14px; padding: 12px 14px; background: var(--card); border-top: 2px solid var(--ink); }
 .more { --pc: var(--amber); }
