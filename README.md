@@ -10,10 +10,10 @@ Web estática (HTML + CSS + JS, sin compilación). Se publica con GitHub Pages d
 3. Ábrela siempre desde el icono: los datos viven en la app instalada.
 
 ## Ilustraciones y animaciones
-Los jefes se dibujan con código en `jefes.js` y las escenas (golpes, derrotas, subidas de nivel, XP) están en `fx.js`. Los fondos de Senderos, en `paisajes.js`. Se apagan en Sistema → Animaciones.
+Los jefes se dibujan con código en `jefes.js` y las escenas (golpes, derrotas, subidas de nivel, XP) están en `fx.js`. Los fondos de Senderos, en `paisajes.js`. Se apagan en Sistema → Aspecto.
 
 ## Arcos de estación
-Winter, Spring, Summer y Autumn Arc se eligen en Sistema → Arcos. Las fechas de cada estación en España se calculan en `arcos.js` y, al cambiar, sale un aviso en Misiones. Los tonos están en `styles.css`.
+Winter, Spring, Summer y Autumn Arc se eligen en Sistema → Aspecto. Las fechas de cada estación en España se calculan en `arcos.js` y, al cambiar, sale un aviso en Misiones. Los tonos están en `styles.css`.
 
 ## Empezar de cero
 La fecha prevista (`START_PLAN`) y la lista de preparación están en `arranque.js`. Volver al día 1 archiva lo anterior (`ritual.js`, Temporadas).
@@ -33,4 +33,10 @@ Dos por semana en días al azar y distintos (`ensureSurprise` en `app.js`); si l
 - `impulso.js`: aguantar una tentación y cambiar monedas por premios propios.
 
 ## Copias de seguridad
-Sistema → Exportar. Guarda el `.json` en Archivos o iCloud.
+Sistema → Copia de seguridad → Exportar. Guarda el `.json` en Archivos o iCloud.
+
+## Cómo se organizan las pantallas
+- Misiones: primero lo que hay que hacer hoy; avisos y accesos, debajo. El menú ⋯ de cada misión (`habitMenu`) sirve para apuntar cantidad, omitir o editar, y al completar una sale «Deshacer» (`markHabit`).
+- Kit (`TOOLS`) y Sistema (`renderSystem`) son índices: cada apartado se abre en su propia pantalla (`ui.tool`, `ui.sys`).
+- Progreso tiene tres pestañas (`ui.ptab`).
+- Todo lo que se toca mide al menos 44 px y el texto normal no baja de 12 px.

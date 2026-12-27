@@ -215,7 +215,7 @@ document.addEventListener('click', e => {
     case 'tr-more': { const x = truceOn(t); x.to = addDays(t, 1); save(); render(); break; }
     case 'away-yes': { const a = awayPending(); if (a) startTruce(a.from, a.n, 'other'); processDays(); render(); toast('Todo sigue donde lo dejaste'); break; }
     case 'away-no': S.awayNo = t; processDays(); render(); break;
-    case 'min': doMin(id); save(); render(); break;
+    case 'min': markHabit(id, () => { doMin(id); save(); render(); }); break;
     case 'min-up': upgradeMin(id); break;
     case 'yd-min': { const p = yesterdayPending(); if (p) doMin(id, p.y); afterYesterdayMark(); break; }
     case 'plan': planModal(); break;

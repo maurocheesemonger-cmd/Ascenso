@@ -5,6 +5,9 @@
  */
 'use strict';
 
+/** Tiempo transcurrido, con horas solo si las hay. */
+const elapsed = ms => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600) ? Math.floor(s / 3600) + ':' : ''}${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; };
+
 /* ======================= Plan base (protocolo de Miguel, sep 2026) ======================= */
 const TR_PLAN_VERSION = '2026-12-17';
 const TR_MOBILITY = [
@@ -509,7 +512,7 @@ function itemCard(it, a) {
       ${res ? `<div class="tr-res">✓ ${res.rounds}/${res.of} rondas · ${res.total} reps${res.kg ? ` · ${res.kg} kg` : ''} · ${{ easy: 'Fácil', clean: 'Limpio', hard: 'Costó' }[res.rate]}</div>` : ''}
       <button class="btn ${res ? 'ghost' : ''} block" style="margin-top:8px" data-tr="emom" data-id="${it.id}">▶ ${res ? 'Repetir' : 'Empezar'} EMOM ${it.emom.dur} min</button></div>`;
   }
-  const sets = (r.sets || []).map((s, j) => `<div class="set"><span>${j + 1}</span><span>${s.reps} reps${s.kg ? ` × ${s.kg} kg` : ''}</span><button class="skip-link" style="position:static" data-tr="del-set" data-id="${it.id}" data-j="${j}">✕</button></div>`).join('');
+  const sets = (r.sets || []).map((s, j) => `<div class="set"><span>${j + 1}</span><span>${s.reps} reps${s.kg ? ` × ${s.kg} kg` : ''}</span><button class="x-btn" data-tr="del-set" data-id="${it.id}" data-j="${j}">✕</button></div>`).join('');
   return `<div class="tr-item ${r.done ? 'done' : ''}">${head}${cueBlock(it)}
     ${sets}
     <div class="row" style="margin-top:8px"><button class="check tr-chk" data-tr="item" data-id="${it.id}">✓</button>

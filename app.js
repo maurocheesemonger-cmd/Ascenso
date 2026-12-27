@@ -601,6 +601,7 @@ function skipHabit(id) {
   (L.skipped ||= {})[id] = true;
   addEvent(`Misión omitida: ${S.habits.find(x => x.id === id)?.name || ''}`);
   save(); render();
+  return true;
 }
 function unskipHabit(id) {
   const L = dayLog(today());
@@ -726,17 +727,23 @@ function render() {
   putDrafts(drafts);
 }
 
-function statusPanel() {
+/** Cabecera. En Misiones va en pequeño, para que las misiones se vean nada más abrir; entera está en Progreso. */
+function statusPanel(small = false) {
   const li = levelInfo(S.xp);
   const rk = rankFor(li.lvl);
   const pd = programDay();
   const segs = 12, filled = Math.floor(li.cur / li.need * segs);
   const bar = Array.from({ length: segs }, (_, i) => `<i class="${i < filled ? 'on' : ''}"></i>`).join('');
   const mini = Object.entries(ATTRS).map(([k, a]) => `<div class="mini"><span>${a.name.slice(0, 3)}</span><b>${S.attrs[k] || 0}</b></div>`).join('');
-  return `<div class="topline">
+  const top = `<div class="topline">
       <div class="dayhead ${pd > PROGRAM_DAYS ? 'long' : ''}">${pd <= PROGRAM_DAYS ? `DÍA ${pd}<small>/${PROGRAM_DAYS}</small>` : 'DESPERTADO'}</div>
-      <div class="pills"><span class="pill fire">🔥 ${S.streak}</span><span class="pill">✦ ${S.xp}</span>${inTruce(today()) ? '<span class="pill rest-pill">TREGUA</span>' : S.settings.hardMode ? '<span class="pill hard">DURO</span>' : ''}</div>
-    </div>
+      <div class="pills"><span class="pill fire">🔥 ${S.streak}</span>${small ? '' : `<span class="pill">✦ ${S.xp}</span>`}${inTruce(today()) ? '<span class="pill rest-pill">TREGUA</span>' : S.settings.hardMode ? '<span class="pill hard">DURO</span>' : ''}</div>
+    </div>`;
+  if (small) return `${top}<div class="panel hero hero-sm r-${rk.r}">
+      <button class="hero-avatar" data-act="evolution" aria-label="Ver evolución">${myAvatar(li.lvl)}</button>
+      <button class="hero-go" data-tab="progress" aria-label="Ver tu progreso"><span class="row between"><b>LV ${li.lvl} <span class="rk-name">${esc(rk.title)}</span></b><span class="muted" aria-hidden="true">›</span></span>
+        <span class="segbar">${bar}</span><span class="muted small">${li.cur}/${li.need} XP para el nivel ${li.lvl + 1}</span></button></div>`;
+  return `${top}
     <div class="panel hero r-${rk.r}">
       <div class="hero-grid"><div class="hero-info">
         <h1>${esc(S.profile.name || 'Cazador')}</h1>
@@ -755,11 +762,10 @@ function renderMissions() {
   const L = S.log[t] || { done: {} };
   const sp = todaysSurprise();
   const prompt = REFLECTION_PROMPTS[diffDays('2026-01-01', t) % REFLECTION_PROMPTS.length];
-  let html = statusPanel();
+  let html = statusPanel(true);
   html += startBanner();
   if (!startIsToday() || S.settings.planOff) html += awayPanel() || yesterdayPanel(); // el día 1 no hace falta cerrar ayer
   html += trucePanel() + rescuePanel();
-  html += noticeBanner();
 
   if (L.penalty) {
     html += `<div class="panel danger"><p class="sys-title">Misión de castigo</p>
@@ -780,18 +786,19 @@ function renderMissions() {
         ${sp.rerolled ? '<span class="muted small">Ya cambiado</span>' : `<button class="btn sm ghost" data-act="reroll">↻ Cambiar (−${REROLL_COST} XP)</button>`}</div>`}</div>`;
   }
 
-  html += activeChallenges();
   html += routineBanner();
   html += missionsPanel(t, L);
-  html += quickRow();
+  html += activeChallenges();
   html += trainTodayPanel();
+  html += quickRow();
+  html += noticeBanner();
   html += mainGoalBanner();
 
   html += `<div class="panel purple"><p class="sys-title">Reflexión diaria</p>
     <p style="margin:0 0 8px">${esc(prompt)}</p>
     <textarea class="input" id="reflection" placeholder="Escribe con honestidad...">${esc(L.reflection || '')}</textarea>
     <div class="row between" style="margin-top:8px"><span class="muted small">${L.reflection ? 'Guardada ✓' : `+${XP.reflection} XP · Espíritu +1`}</span>
-    <button class="btn sm" data-act="save-reflection">${L.reflection ? 'Actualizar' : 'Guardar'}</button></div></div>`;
+    <button class="btn" data-act="save-reflection">${L.reflection ? 'Actualizar' : 'Guardar'}</button></div></div>`;
   return html;
 }
 
@@ -802,16 +809,16 @@ function timeLeft() {
   return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`;
 }
 
+const pageHead = (title, text = '') => `<h1 class="page-h">${title}</h1>${text ? `<p class="muted page-p">${text}</p>` : ''}`;
 function renderBosses() {
   const alive = S.bosses.filter(b => !b.defeatedAt).sort((a, b) => bossPaused(a) - bossPaused(b)); // en pausa, al final
   const dead = S.bosses.filter(b => b.defeatedAt);
-  let html = `<div class="panel"><p class="sys-title">Mazmorra de creencias</p>
-    <p class="muted" style="margin:0">Cada creencia limitante es un jefe. Registra acciones y pruebas que la contradicen para quitarle vida. Derrotarlo da +${XP.bossKill} XP.</p>
-    <button class="btn block" style="margin-top:12px" data-act="new-boss">＋ Invocar jefe</button></div>`;
+  let html = pageHead('JEFES', `Cada creencia que te frena es un jefe. Anota lo que haces en su contra y pierde vida. Derrotarlo da +${XP.bossKill} XP.`);
   if (!S.mentor?.active) html += `<button class="goal-banner" data-act="tool-go" data-t="mentor"><span style="font-size:22px;color:var(--teal)">✧</span><span><b>Libro disponible</b><br><span class="muted small">Empieza «${esc(DEFAULT_BOOK.title)}» en Kit › Mentor y aparecerá su jefe.</span></span></button>`;
   if (!S.bosses.length) html += `<p class="muted" style="text-align:center">Aún no hay jefes. ¿Qué creencia te frena?</p>`;
-  for (const b of [...alive, ...dead]) html += bossCard(b);
-  return html;
+  html += alive.map(bossCard).join('');
+  html += '<button class="btn ghost block" style="margin-bottom:16px" data-act="new-boss">＋ Invocar jefe</button>';
+  return html + dead.map(bossCard).join('');
 }
 function bossCard(b) {
   const hit = modalOpen ? null : takeHit(b); // con una ventana encima no se vería
@@ -819,7 +826,8 @@ function bossCard(b) {
     ${bossArt(b, hit)}${b.kind === 'gambaru' ? '<div class="b-tag">GAMBARU · LO QUE DEJASTE A MEDIAS</div>' : ''}${b.kind === 'muscleup' ? '<div class="b-tag">JEFE FÍSICO · DOMINADAS</div>' : ''}${b.bookId ? `<div class="b-tag">LIBRO ${bossBook(b)?.n || ''} · ${esc(bossBook(b)?.title || '')}${bossPaused(b) ? ' · EN PAUSA' : ''}</div>` : ''}<div class="row between"><span class="b-name">${b.defeatedAt ? '☠ ' : ''}${esc(b.name)}</span><span class="muted small">${b.defeatedAt ? 'Derrotado' : `${b.hp}/${b.maxHp} HP`}</span></div>
     <div class="b-belief">«${esc(b.belief)}»</div>
     ${hpBar(b, hit)}
-    <div class="muted small" style="margin-top:6px">${b.evidence.length} golpes registrados</div></div>`;
+    <div class="muted small" style="margin-top:6px">${b.evidence.length} golpes registrados</div>
+    ${b.defeatedAt || bossPaused(b) ? '' : `<button class="btn red block" style="margin-top:12px" data-act="open-boss" data-id="${b.id}">${b.kind === 'gambaru' ? '⚔ Registrar avance' : '⚔ Registrar golpe'}</button>`}</div>`;
 }
 function openBoss(id) {
   const b = S.bosses.find(x => x.id === id);
@@ -884,53 +892,60 @@ function renderProgress() {
     if (MILESTONES.some(m => m.day === i + 1)) cls += ' ms';
     cells += `<button class="cell ${cls}" data-rt="day" data-d="${d}" ${d > t ? 'disabled' : ''}>${i + 1}</button>`;
   }
-  const maxA = Math.max(10, ...Object.values(S.attrs));
-  const attrs = Object.entries(ATTRS).map(([k, a]) => `<div class="attr"><div class="row between"><span>${a.icon} ${a.name}</span><b>${S.attrs[k] || 0}</b></div><div class="bar"><i style="width:${(S.attrs[k] || 0) / maxA * 100}%"></i></div></div>`).join('');
   const ms = MILESTONES.map(m => `<div class="milestone ${pd >= m.day ? 'on' : ''}"><span class="dot"></span><span class="grow"><b>Día ${m.day}</b> · ${esc(m.name)}</span></div>`).join('');
   const ev = S.events.slice(0, 25).map(e => `<div class="log-item" style="color:${e.kind === 'down' ? 'var(--bad)' : e.kind === 'up' ? 'var(--good)' : 'inherit'}">${esc(e.text)} <span class="muted">· ${fmtDate(e.date)}</span></div>`).join('') || '<p class="muted">Sin eventos aún.</p>';
   const defeated = S.bosses.filter(b => b.defeatedAt).length;
-  return `${statusPanel()}
+  const view = ui.ptab || 'now';
+  const tabs = `<div class="tabs page-tabs">${[['now', 'Resumen'], ['stats', 'Análisis'], ['won', 'Logros']].map(([k, n]) => `<button class="tab ${view === k ? 'on' : ''}" data-act="ptab" data-t="${k}">${n}</button>`).join('')}</div>`;
+  if (view === 'stats') return `${tabs}${analyticsPanels()}`;
+  if (view === 'won') return `${tabs}
+    ${emblemsPanel()}
+    <div class="panel gold"><p class="sys-title">Hitos</p>${ms}</div>
+    ${surpriseHistoryPanel()}
+    ${seasonsPanel()}
+    <div class="panel"><p class="sys-title">Registro del sistema</p>${ev}</div>`;
+  return `${tabs}${statusPanel()}
     ${reportPanel()}
-    ${classPanel()}
-    ${analyticsPanels()}
     <div class="panel"><p class="sys-title">El Despertar · 66 días</p>
       <div class="grid66">${cells}</div>
       <p class="muted small" style="margin:10px 0 0">Toca un día para ver qué hiciste. Empezaste el ${fmtDate(S.startDate)} · Mejor racha: ${S.bestStreak} días · Jefes derrotados: ${defeated}${rested ? ` · Días de tregua: ${rested}` : ''}</p></div>
-    ${reflectionsPanel()}
-    <div class="panel"><p class="sys-title">Atributos</p>${attrs}</div>
-    ${emblemsPanel()}
-    ${surpriseHistoryPanel()}
-    <div class="panel gold"><p class="sys-title">Hitos</p>${ms}</div>
-    ${seasonsPanel()}
-    <div class="panel"><p class="sys-title">Registro del sistema</p>${ev}</div>`;
+    ${classPanel()}
+    ${reflectionsPanel()}`;
 }
 
 function renderSystem() {
   const hs = S.habits.filter(h => !h.archivedAt);
   const list = hs.map(h => `<div class="h-item"><div class="grow"><div>${esc(h.name)}</div>
     <div class="muted small">${ATTRS[h.attr].icon} ${ATTRS[h.attr].name} · ${DIFFS[h.diff].name} (+${DIFFS[h.diff].xp}) · ${freqLabel(h)}${h.target ? ` · ${h.target} ${esc(h.unit)}` : ''}</div></div>
-    <button class="btn sm ghost" data-act="edit-habit" data-id="${h.id}">Editar</button></div>`).join('') || '<p class="muted">No hay hábitos.</p>';
-  return `<div class="panel"><p class="sys-title">Perfil</p>
+    <button class="btn sm ghost" data-act="edit-habit" data-id="${h.id}">Editar</button></div>`).join('') || '<p class="muted">No hay misiones.</p>';
+  const age = backupAge(), arc = arcNow();
+  // Cada apartado: nombre, lo que hay puesto ahora y su contenido.
+  const pages = {
+    habits: ['Mis misiones', `${hs.length} ${hs.length === 1 ? 'activa' : 'activas'}`, () => `<div class="panel">${list}
+      <button class="btn block" style="margin-top:12px" data-act="new-habit">＋ Nueva misión</button>
+      ${hs.length ? '<button class="btn ghost block" style="margin-top:10px" data-dd="plan">Plan B, momento y lugar de todas</button>' : ''}</div>`],
+    surprise: ['Misiones sorpresa', 'Categorías y tu propia lista', surpriseSettingsPanel],
+    look: ['Aspecto', `${arc ? ARCS[arc].name : 'Clásico'} · Animaciones ${animOn() ? 'sí' : 'no'}`, () => arcPanel() + animPanel()],
+    outside: ['Icono y fondo de pantalla', 'Lo que se ve fuera de la app', outsidePanel],
+    profile: ['Perfil', S.profile.name || 'Sin nombre', () => `<div class="panel">
       <label class="f">Nombre de cazador</label><input class="input" id="p-name" value="${esc(S.profile.name)}">
       <label class="f">Objetivo principal</label><input class="input" id="p-goal" value="${esc(S.profile.goal)}">
-      <button class="btn sm" style="margin-top:10px" data-act="save-profile">Guardar perfil</button></div>
-    <div class="panel"><div class="row between"><p class="sys-title">Misiones diarias</p><button class="btn sm" data-act="new-habit">＋ Añadir</button></div>${list}
-      ${hs.length ? '<button class="btn ghost block sm" style="margin-top:10px" data-dd="plan">Plan B, momento y lugar de todas</button>' : ''}</div>
-    <div class="panel truce"><p class="sys-title">Tregua</p><p class="muted" style="margin-top:0">Enfermo o de viaje: congela racha, castigos y programa.</p>
-      <button class="btn block" data-dd="truce" ${inTruce(today()) ? 'disabled' : ''}>⚑ ${inTruce(today()) ? 'En tregua' : 'Pedir tregua'}</button></div>
-    ${arcPanel()}
-    ${animPanel()}
-    ${surpriseSettingsPanel()}
-    <div class="panel danger"><p class="sys-title">Modo Duro</p>
-      <div class="row between"><span class="grow muted">Si no completas tus misiones pierdes el XP que valían y recibes una misión de castigo.</span>
-      <label class="switch"><input type="checkbox" id="hardmode" ${S.settings.hardMode ? 'checked' : ''}><span></span></label></div></div>
-    ${outsidePanel()}
-    ${backupPanel()}
-    ${seasonPanel()}
-    <div class="panel"><p class="sys-title">Zona peligrosa</p>
-      <button class="btn red block" data-act="reset">Borrar todos los datos</button>
-      <p class="muted small">Esto elimina también misiones, propósitos, entrenos, diario y copias automáticas. Para volver al día 1 usa «Empezar temporada».</p>
-      <p class="muted small" style="margin-bottom:0">Ascenso v4 · Día ${programDay()} del programa</p></div>`;
+      <button class="btn block" style="margin-top:14px" data-act="save-profile">Guardar perfil</button></div>`],
+    backup: ['Copia de seguridad', age === null ? 'Todavía ninguna' : age === 0 ? 'Guardada hoy' : `Hace ${age} ${age === 1 ? 'día' : 'días'}`, backupPanel],
+    season: ['Empezar de cero', 'Vuelve al día 1 y conserva tus misiones', seasonPanel],
+    wipe: ['Borrar todos los datos', 'No se puede deshacer', () => `<div class="panel danger">
+      <p style="margin-top:0">Esto elimina también misiones, propósitos, entrenos, diario y copias automáticas. Para volver al día 1 usa «Empezar de cero».</p>
+      <button class="btn red block" data-act="reset">Borrar todos los datos</button></div>`],
+  };
+  if (pages[ui.sys]) return `<button class="btn ghost back" data-act="sys">‹ Sistema</button>${pageHead(pages[ui.sys][0])}${pages[ui.sys][2]()}`;
+  const rows = ks => ks.map(k => `<button class="nav-row" data-act="sys" data-t="${k}"><span class="grow"><b>${pages[k][0]}</b><small>${esc(pages[k][1])}</small></span><span aria-hidden="true">›</span></button>`).join('');
+  return `${pageHead('SISTEMA')}
+    <div class="panel"><p class="sys-title">Tu día a día</p>${rows(['habits', 'surprise'])}
+      <label class="nav-row"><span class="grow"><b>Modo Duro</b><small>Lo que no completes resta XP y trae un castigo</small></span><span class="switch"><input type="checkbox" id="hardmode" ${S.settings.hardMode ? 'checked' : ''}><span></span></span></label>
+      <button class="nav-row" data-dd="truce" ${inTruce(today()) ? 'disabled' : ''}><span class="grow"><b>${inTruce(today()) ? 'En tregua' : 'Pedir tregua'}</b><small>Enfermo o de viaje: congela racha y castigos</small></span><span aria-hidden="true">›</span></button></div>
+    <div class="panel"><p class="sys-title">La app</p>${rows(['look', 'outside'])}</div>
+    <div class="panel"><p class="sys-title">Tus datos</p>${rows(['profile', 'backup', 'season', 'wipe'])}</div>
+    <p class="muted small" style="text-align:center">Ascenso v5 · Día ${programDay()} del programa</p>`;
 }
 
 const UNITS = ['páginas', 'min', 'km', 'pasos', 'vasos', 'reps', 'veces'];
@@ -944,6 +959,12 @@ function habitModal(id, goalId = '') {
     <label class="f">Nombre</label><input class="input" id="h-name" value="${esc(h.name)}" placeholder="Ej: Leer 10 páginas">
     <label class="f">Atributo</label><div class="chips" id="h-attr">${Object.entries(ATTRS).map(([k, a]) => `<button class="chip ${h.attr === k ? 'on' : ''}" data-v="${k}">${a.icon} ${a.name}</button>`).join('')}</div>
     <label class="f">Dificultad</label><div class="chips" id="h-diff">${Object.entries(DIFFS).map(([k, d]) => `<button class="chip ${+h.diff === +k ? 'on' : ''}" data-v="${k}">${d.name} +${d.xp}</button>`).join('')}</div>
+    <label class="f">Frecuencia</label>
+    <div class="chips" id="h-freq"><button class="chip ${weekly ? '' : 'on'}" data-v="days">Días concretos</button><button class="chip ${weekly ? 'on' : ''}" data-v="week">Veces por semana</button></div>
+    <div id="h-days-wrap" class="${weekly ? 'hidden' : ''}" style="margin-top:8px"><div class="chips" id="h-days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="chip ${days.includes(i) ? 'on' : ''}" data-v="${i}">${WEEKDAYS[i]}</button>`).join('')}</div></div>
+    <div id="h-week-wrap" class="${weekly ? '' : 'hidden'}" style="margin-top:8px"><div class="chips" id="h-per">${[1, 2, 3, 4, 5, 6].map(n => `<button class="chip ${(h.perWeek || 3) === n ? 'on' : ''}" data-v="${n}">${n}×</button>`).join('')}</div>
+      <p class="muted small">Aparece todos los días. En Modo Duro, se evalúa el domingo.</p></div>
+    <details class="path-more more" ${id && (h.target || h.min || h.slot || h.cue || h.goalId) ? 'open' : ''}><summary>Más opciones</summary>
     <label class="f">Objetivo medible (opcional)</label>
     <div class="row"><input class="input" id="h-target" type="number" inputmode="numeric" min="1" value="${h.target || ''}" placeholder="Ej: 10" style="width:40%">
       <input class="input grow" id="h-unit" list="units" value="${esc(h.unit || '')}" placeholder="páginas, min...">
@@ -952,13 +973,8 @@ function habitModal(id, goalId = '') {
     <p class="muted small" style="margin:6px 0 0">Da la mitad de XP y salva la racha.</p>
     <label class="f">Momento</label><div class="chips" id="h-slot">${slotChips(h.slot, '')}</div>
     <label class="f" for="h-cue">Justo después de… y dónde (opcional)</label><input class="input" id="h-cue" maxlength="80" value="${esc(h.cue || '')}" placeholder="Ej: después del café, en el sofá">
-    <label class="f">Frecuencia</label>
-    <div class="chips" id="h-freq"><button class="chip ${weekly ? '' : 'on'}" data-v="days">Días concretos</button><button class="chip ${weekly ? 'on' : ''}" data-v="week">Veces por semana</button></div>
-    <div id="h-days-wrap" class="${weekly ? 'hidden' : ''}" style="margin-top:8px"><div class="chips" id="h-days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="chip ${days.includes(i) ? 'on' : ''}" data-v="${i}">${WEEKDAYS[i]}</button>`).join('')}</div></div>
-    <div id="h-week-wrap" class="${weekly ? '' : 'hidden'}" style="margin-top:8px"><div class="chips" id="h-per">${[1, 2, 3, 4, 5, 6].map(n => `<button class="chip ${(h.perWeek || 3) === n ? 'on' : ''}" data-v="${n}">${n}×</button>`).join('')}</div>
-      <p class="muted small">Aparece todos los días. En Modo Duro, se evalúa el domingo.</p></div>
-    ${goalOpts.length ? `<label class="f">Propósito al que suma (opcional)</label><select class="input" id="h-goal"><option value="">Ninguno</option>${goalOpts.map(g => `<option value="${g.id}" ${h.goalId === g.id ? 'selected' : ''}>${g.main ? '★ ' : ''}${esc(g.title)} (${g.year})</option>`).join('')}</select>` : ''}
-    <div class="row" style="margin-top:16px">${id ? `<button class="btn red sm" data-act="delete-habit" data-id="${id}">Eliminar</button>` : ''}<span class="grow"></span>
+    ${goalOpts.length ? `<label class="f">Propósito al que suma (opcional)</label><select class="input" id="h-goal"><option value="">Ninguno</option>${goalOpts.map(g => `<option value="${g.id}" ${h.goalId === g.id ? 'selected' : ''}>${g.main ? '★ ' : ''}${esc(g.title)} (${g.year})</option>`).join('')}</select>` : ''}</details>
+    <div class="row modal-foot">${id ? `<button class="btn red" data-act="delete-habit" data-id="${id}" aria-label="Eliminar misión">🗑\uFE0E</button>` : ''}<span class="grow"></span>
     <button class="btn ghost" data-act="close-modal">Cancelar</button><button class="btn" data-act="save-habit" data-id="${id || ''}">Guardar</button></div></div>`);
   const single = sel => document.querySelectorAll(`${sel} .chip`).forEach(c => c.onclick = () => { document.querySelectorAll(`${sel} .chip`).forEach(x => x.classList.remove('on')); c.classList.add('on'); });
   single('#h-attr'); single('#h-diff'); single('#h-per'); single('#h-freq'); single('#h-slot');
@@ -1169,7 +1185,7 @@ function renderGoals() {
   const list = S.goals.filter(g => g.year === y).sort((a, b) => (b.main - a.main) || (!!a.doneAt - !!b.doneAt) || a.createdAt.localeCompare(b.createdAt));
   let html = `<div class="row between" style="align-items:flex-end"><div class="dayhead" style="font-size:34px;margin:0">PROPÓSITOS<br><span class="goal-year">${y}</span></div>
     <div class="chips" style="justify-content:flex-end">${years.map(x => `<button class="chip ${x === y ? 'on' : ''}" data-act="goal-year" data-y="${x}">${x}</button>`).join('')}</div></div>
-    <p class="muted small" style="margin:-6px 0 14px">${yearInfo(y)}</p>`;
+    <p class="muted" style="margin:6px 0 14px">${yearInfo(y)}</p>`;
   if (!list.length) {
     html += `<div class="panel gold"><p class="sys-title">Tu año en un propósito</p>
       <p style="margin-top:0">Elige <b>un propósito principal</b> para ${y}. Divídelo en <b>subpropósitos</b> (hitos que tachas una vez) y en <b>microtareas</b> diarias o semanales que aparecen en tus misiones.</p>
@@ -1191,12 +1207,12 @@ function goalCard(g, open) {
     <div class="bar"><i style="width:${p.pct}%"></i></div>`;
   if (!open) return `<div class="panel goal-card a-${g.attr}">${head}<div class="muted small" style="margin-top:6px">${p.d}/${p.n} subpropósitos · ${hs.length} microtareas</div></div>`;
   const steps = g.steps.map(s => `<div class="step ${s.doneAt ? 'done' : ''}"><button class="check" data-act="step-toggle" data-id="${g.id}" data-s="${s.id}">✓</button>
-      <span class="grow">${esc(s.title)}${s.doneAt ? `<small class="muted"> · ${fmtDate(s.doneAt)}</small>` : ''}</span><button class="skip-link" style="position:static" data-act="step-del" data-id="${g.id}" data-s="${s.id}">✕</button></div>`).join('');
+      <span class="grow">${esc(s.title)}${s.doneAt ? `<small class="muted"> · ${fmtDate(s.doneAt)}</small>` : ''}</span><button class="x-btn" data-act="step-del" data-id="${g.id}" data-s="${s.id}">✕</button></div>`).join('');
   const micro = hs.map(h => {
     const done = !!L.done[h.id], act = activeHabits(t).some(x => x.id === h.id);
     const wk = h.perWeek ? ` · ${weekCount(h, t)}/${h.perWeek} esta semana` : '';
     return `<div class="step ${done ? 'done' : ''}">${act ? `<button class="check" data-act="habit" data-id="${h.id}">✓</button>` : '<span class="check off">·</span>'}
-      <span class="grow">${esc(h.name)}<small class="muted"> · ${freqLabel(h)}${wk}</small></span><button class="skip-link" style="position:static" data-act="edit-habit" data-id="${h.id}">editar</button></div>`;
+      <span class="grow">${esc(h.name)}<small class="muted"> · ${freqLabel(h)}${wk}</small></span><button class="x-btn" data-act="edit-habit" data-id="${h.id}">editar</button></div>`;
   }).join('');
   const linkable = S.habits.filter(h => !h.archivedAt && !h.goalId);
   return `<div class="panel goal-card ${g.main ? 'gold' : ''} a-${g.attr}">${head}
@@ -1207,8 +1223,8 @@ function goalCard(g, open) {
     <div class="row" style="margin-top:6px"><input class="input grow" id="step-${g.id}" placeholder="Ej: Correr 10 km sin parar"><button class="btn" data-act="step-add" data-id="${g.id}">＋</button></div>
     <label class="f">Microtareas · diarias o semanales</label>
     ${micro || '<p class="muted small">Pequeñas acciones que aparecen en tus misiones y empujan el propósito cada día o cada semana.</p>'}
-    <div class="row" style="margin-top:6px"><button class="btn grow" data-act="new-habit" data-goal="${g.id}">＋ Microtarea</button>
-      ${linkable.length ? `<select class="input grow" id="link-${g.id}"><option value="">Enlazar misión…</option>${linkable.map(h => `<option value="${h.id}">${esc(h.name)}</option>`).join('')}</select><button class="btn ghost" data-act="goal-link" data-id="${g.id}">↳</button>` : ''}</div>
+    <button class="btn block" style="margin-top:6px" data-act="new-habit" data-goal="${g.id}">＋ Microtarea nueva</button>
+    ${linkable.length ? `<div class="row" style="margin-top:10px"><select class="input grow" id="link-${g.id}"><option value="">Una misión que ya tengo…</option>${linkable.map(h => `<option value="${h.id}">${esc(h.name)}</option>`).join('')}</select><button class="btn ghost" data-act="goal-link" data-id="${g.id}">Enlazar</button></div>` : ''}
     <div class="row" style="margin-top:14px;flex-wrap:wrap">
       ${g.main ? '' : `<button class="btn sm ghost" data-act="goal-main" data-id="${g.id}">★ Hacer principal</button>`}
       <button class="btn sm ghost" data-act="goal-edit" data-id="${g.id}">Editar</button><span class="grow"></span>
@@ -1375,7 +1391,6 @@ function openAchievement(id) {
 }
 
 /* ======================= Temporizador de foco ======================= */
-const FOCUS_PRESETS = [15, 25, 45, 60, 90];
 let audioCtx = null;
 function unlockAudio() {
   try { audioCtx ||= new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch {}
@@ -1614,29 +1629,31 @@ function stopBreath(completed) {
 
 /* ======================= Herramientas ======================= */
 const TOOLS = [
-  { k: 'focus', name: 'Foco', icon: '◷', color: 'var(--orange)' },
-  { k: 'medit', name: 'Meditar', icon: '☯', color: 'var(--violet)' },
-  { k: 'breath', name: 'Respirar', icon: '◯', color: 'var(--teal)' },
-  { k: 'workout', name: 'Entreno', icon: '⚔', color: 'var(--moss)' },
-  { k: 'read', name: 'Lectura', icon: '▤', color: 'var(--amber)' },
-  { k: 'journal', name: 'Diario', icon: '✎', color: 'var(--rose)' },
-  { k: 'mentor', name: 'Mentor', icon: '✧', color: 'var(--teal)' },
-  { k: 'release', name: 'Soltar', icon: '≈', color: 'var(--teal)' },
-  { k: 'face', name: 'Un paso más', icon: '»', color: 'var(--rose)' },
-  { k: 'paths', name: 'Senderos', icon: PATH_ICONS.shugyo, color: 'var(--orange)' },
-  { k: 'routine', name: 'Rutinas', icon: '▶\uFE0E', color: 'var(--amber)' },
-  { k: 'impulse', name: 'Impulso', icon: '◉', color: 'var(--violet)' },
-  { k: 'loot', name: 'Botín', icon: '⛁', color: 'var(--gold)' },
+  { k: 'workout', g: 0, name: 'Entreno', desc: 'El plan de Miguel', icon: '⚔', color: 'var(--moss)' },
+  { k: 'focus', g: 0, name: 'Foco', desc: 'Trabaja por bloques', icon: '◷', color: 'var(--orange)' },
+  { k: 'read', g: 0, name: 'Lectura', desc: 'Apunta lo que lees', icon: '▤', color: 'var(--amber)' },
+  { k: 'routine', g: 0, name: 'Rutinas', desc: 'Varios pasos seguidos', icon: '▶\uFE0E', color: 'var(--amber)' },
+  { k: 'medit', g: 1, name: 'Meditar', desc: 'Con temporizador', icon: '☯', color: 'var(--violet)' },
+  { k: 'breath', g: 1, name: 'Respirar', desc: 'Respiración guiada', icon: '◯', color: 'var(--teal)' },
+  { k: 'release', g: 1, name: 'Soltar', desc: 'Una emoción que pesa', icon: '≈', color: 'var(--teal)' },
+  { k: 'impulse', g: 1, name: 'Impulso', desc: 'Aguanta la tentación', icon: '◉', color: 'var(--violet)' },
+  { k: 'mentor', g: 2, name: 'Mentor', desc: 'El libro que aplicas', icon: '✧', color: 'var(--teal)' },
+  { k: 'journal', g: 2, name: 'Diario', desc: 'Cómo ha ido el día', icon: '✎', color: 'var(--rose)' },
+  { k: 'face', g: 2, name: 'Un paso más', desc: 'Haz lo que evitas', icon: '»', color: 'var(--rose)' },
+  { k: 'paths', g: 2, name: 'Senderos', desc: 'Retos de uno o más días', icon: PATH_ICONS.shugyo, color: 'var(--orange)' },
+  { k: 'loot', g: 2, name: 'Botín', desc: 'Monedas por premios', icon: '⛁', color: 'var(--gold)' },
 ];
+const TOOL_GROUPS = ['Hacer', 'Calmarte', 'Crecer'];
 function renderTools() {
-  const tool = ui.tool || 'focus';
+  const t = TOOLS.find(x => x.k === ui.tool);
+  if (t) {
+    const body = { focus: focusSection, medit: meditSection, breath: breathSection, workout: trainSection, read: readSection, journal: journalSection, mentor: mentorSection, release: releaseSection, face: faceSection, paths: pathsSection, routine: routineSection, impulse: impulseSection, loot: lootSection }[t.k]();
+    return `<button class="btn ghost back" data-act="tool" data-t="">‹ Kit</button><h1 class="page-h"><span style="color:${t.color}">${t.icon}</span> ${t.name}</h1>${body}`;
+  }
   const live = { focus: S.focus && ['work', 'break', 'wait'].includes(S.focus.mode), medit: !!S.medit, workout: !!S.train?.active, face: !!S.mentor?.facing, paths: !!S.paths.active.length, routine: !!S.routineRun, impulse: !!S.impulse };
-  const grid = `<div class="tools">${TOOLS.map(t => `<button class="tool ${tool === t.k ? 'on' : ''}" data-act="tool" data-t="${t.k}" style="--tc:${t.color}"><span class="ticon">${t.icon}</span><span>${t.name}</span>${live[t.k] ? '<i class="live"></i>' : ''}</button>`).join('')}</div>`;
-  const body = { focus: focusSection, medit: meditSection, breath: breathSection, workout: trainSection, read: readSection, journal: journalSection, mentor: mentorSection, release: releaseSection, face: faceSection, paths: pathsSection, routine: routineSection, impulse: impulseSection, loot: lootSection }[tool]();
-  if ((tool === 'routine' && S.routineRun) || (tool === 'impulse' && S.impulse)) return body + grid; // en marcha, el temporizador va primero
-  return `<div class="dayhead" style="font-size:34px">HERRAMIENTAS</div>${grid}${body}`;
+  return pageHead('KIT', 'Elige qué quieres hacer.') + TOOL_GROUPS.map((n, g) => `<h2 class="group-h">${n}</h2><div class="tools">${TOOLS.filter(x => x.g === g).map(x => `<button class="tool" data-act="tool" data-t="${x.k}" style="--tc:${x.color}"><span class="ticon">${x.icon}</span><span class="grow"><b>${x.name}</b><small>${live[x.k] ? '● En marcha' : x.desc}</small></span></button>`).join('')}</div>`).join('');
 }
-function tickTools() { tickMedit(); tickRest(); tickRoutine(); tickImpulse(); }
+function tickTools() { tickMedit(); tickRoutine(); tickImpulse(); }
 /** Aplica minutos u otra cantidad a una misión elegida: suma progreso si es medible, o la completa. */
 function creditHabit(habitId, amount, unit = 'min') {
   const h = habitId && S.habits.find(x => x.id === habitId);
@@ -1699,80 +1716,6 @@ function tickMedit() {
   }
   const el = document.getElementById('medit-time'); if (el) el.textContent = mmss(left);
   const ring = document.getElementById('medit-ring'); if (ring) ring.setAttribute('stroke-dashoffset', RING_C * (1 - (m.endAt - m.startAt - left) / (m.endAt - m.startAt)));
-}
-
-// --- Entreno
-const elapsed = ms => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600) ? Math.floor(s / 3600) + ':' : ''}${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; };
-function workoutSection() {
-  const w = S.workout;
-  const names = [...new Set((S.workouts || []).flatMap(x => x.exercises.map(e => e.name)))];
-  if (!w) {
-    const hist = (S.workouts || []).slice(0, 6).map(x => `<div class="log-item">⚔ ${fmtDate(x.date)} · ${x.minutes} min · ${x.exercises.length} ejercicios · ${x.exercises.reduce((a, e) => a + e.sets.length, 0)} series</div>`).join('') || '<p class="muted small">Aún no has registrado entrenos.</p>';
-    return `<div class="panel"><p class="sys-title">Entreno</p>
-      <p class="muted" style="margin-top:0">Registra ejercicios y series, con cronómetro de descanso. Da XP de Cuerpo según la duración y las series.</p>
-      <button class="btn block" data-act="wo-start">▶ Empezar entreno</button></div>
-      <div class="panel"><p class="sys-title">Historial</p>${hist}</div>`;
-  }
-  const restLeft = w.restEnd ? w.restEnd - Date.now() : 0;
-  const ex = w.exercises.map((e, i) => `<div class="ex"><div class="row between"><b>${esc(e.name)}</b><span class="muted small">${e.sets.length} series</span></div>
-      ${e.sets.map((st, j) => `<div class="set"><span>${j + 1}</span><span>${st.reps} reps${st.kg ? ` × ${st.kg} kg` : ''}</span><button class="skip-link" style="position:static" data-act="wo-del-set" data-i="${i}" data-j="${j}">✕</button></div>`).join('')}
-      <div class="row" style="margin-top:6px"><input class="input" id="reps-${i}" type="number" inputmode="numeric" placeholder="reps" value="${e.sets.at(-1)?.reps || ''}">
-      <input class="input" id="kg-${i}" type="number" inputmode="decimal" placeholder="kg" value="${e.sets.at(-1)?.kg || ''}">
-      <button class="btn" data-act="wo-add-set" data-i="${i}">＋ Serie</button></div></div>`).join('');
-  return `<div class="panel" style="border-left:6px solid var(--moss)"><div class="row between"><p class="sys-title">Entreno en curso</p><span class="timer" id="wo-time">${elapsed(Date.now() - w.startAt)}</span></div>
-      <div class="rest ${restLeft > 0 ? 'on' : ''}"><span>Descanso</span><b id="rest-time">${restLeft > 0 ? mmss(restLeft) : '--:--'}</b>
-      ${[60, 90, 120].map(x => `<button class="btn sm ghost" data-act="wo-rest" data-s="${x}">${x}s</button>`).join('')}</div>
-      ${ex || '<p class="muted">Añade tu primer ejercicio.</p>'}
-      <div class="row" style="margin-top:10px"><input class="input grow" id="ex-name" list="ex-names" placeholder="Ejercicio (ej: Sentadilla)"><datalist id="ex-names">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-      <button class="btn" data-act="wo-add-ex">＋</button></div>
-      <label class="f">Sumar a la misión (opcional)</label>${habitSelect('w-habit', h => h.attr === 'cuerpo' || h.unit === 'min')}
-      <div class="row" style="margin-top:14px"><button class="btn ghost" data-act="wo-cancel">Descartar</button><button class="btn grow" data-act="wo-finish">✓ Terminar entreno</button></div></div>`;
-}
-function addExercise() {
-  const name = document.getElementById('ex-name').value.trim();
-  if (!name) { toast('Escribe el ejercicio', true); return; }
-  S.workout.exercises.push({ name, sets: [] }); save(); render();
-}
-function addSet(i) {
-  const reps = Math.round(+document.getElementById(`reps-${i}`).value || 0);
-  const kg = +document.getElementById(`kg-${i}`).value || 0;
-  if (!reps) { toast('Pon las repeticiones', true); return; }
-  S.workout.exercises[i].sets.push({ reps, kg });
-  S.workout.restEnd = Date.now() + 90000; S.workout.restBeeped = false; // descanso automático
-  save(); render();
-}
-function tickRest() {
-  const w = S.workout;
-  if (!w) return;
-  const el = document.getElementById('wo-time'); if (el) el.textContent = elapsed(Date.now() - w.startAt);
-  if (!w.restEnd) return;
-  const left = w.restEnd - Date.now();
-  const r = document.getElementById('rest-time');
-  if (left <= 0) {
-    if (!w.restBeeped) { w.restBeeped = true; beep(2); toast('¡Descanso terminado! Siguiente serie.'); }
-    if (r) { r.textContent = '--:--'; r.parentElement.classList.remove('on'); }
-    return;
-  }
-  if (r) r.textContent = mmss(left);
-}
-function finishWorkout() {
-  const w = S.workout;
-  const sets = w.exercises.reduce((a, e) => a + e.sets.length, 0);
-  if (!sets) { toast('Registra al menos una serie', true); return; }
-  const minutes = Math.max(1, Math.round((Date.now() - w.startAt) / 60000));
-  const xp = Math.min(150, Math.round(minutes * 0.8) + sets * 2);
-  const pts = Math.max(1, Math.round(minutes / 20));
-  const habitId = document.getElementById('w-habit')?.value || '';
-  (S.workouts ||= []).unshift({ date: today(), minutes, exercises: w.exercises.filter(e => e.sets.length) });
-  S.workouts = S.workouts.slice(0, 200);
-  S.workout = null;
-  S.stats.workouts++;
-  const L = dayLog(today()); L.workoutMin = (L.workoutMin || 0) + minutes;
-  gainXP(xp, 'cuerpo', pts, true);
-  addEvent(`Entreno: ${minutes} min, ${sets} series`, 'up');
-  const extra = creditHabit(habitId, minutes);
-  systemModal('ENTRENO COMPLETADO', `<div class="big">${minutes} min</div><p>${sets} series</p>${extra}<p class="xp-chip">+${xp} XP · Cuerpo +${pts}</p>`);
-  save(); render();
 }
 
 // --- Lectura
@@ -1962,7 +1905,7 @@ function finishBook() {
 const MOODS = ['😞', '🙁', '😐', '🙂', '😄'];
 function journalSection() {
   const entries = (S.journal || []).slice(0, 40);
-  const list = entries.map(j => `<div class="jentry"><div class="row between"><span class="muted small">${fmtDate(j.date)} · ${new Date(j.ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} ${j.mood ? MOODS[j.mood - 1] : ''}</span><button class="skip-link" style="position:static" data-act="journal-del" data-id="${j.id}">borrar</button></div>${j.q ? `<div class="jq">${esc(j.q)}</div>` : ''}<div class="jtext">${esc(j.text)}</div></div>`).join('') || '<p class="muted small">Tu diario está vacío.</p>';
+  const list = entries.map(j => `<div class="jentry"><div class="row between"><span class="muted small">${fmtDate(j.date)} · ${new Date(j.ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} ${j.mood ? MOODS[j.mood - 1] : ''}</span><button class="x-btn" data-act="journal-del" data-id="${j.id}">borrar</button></div>${j.q ? `<div class="jq">${esc(j.q)}</div>` : ''}<div class="jtext">${esc(j.text)}</div></div>`).join('') || '<p class="muted small">Tu diario está vacío.</p>';
   const L = S.log[today()] || {};
   const q = mentorPrompt();
   const qPanel = q ? `<div class="panel mentor-q"><p class="sys-title">Pregunta del mentor · ${esc(mentorBook().title)}</p>
@@ -2485,21 +2428,57 @@ function missionCard(h, L, tab) {
   const step = h.target ? stepFor(h) : 0;
   const pct = h.target ? Math.min(100, prog / h.target * 100) : 0;
   return `<div class="mission-card ${done ? 'done' : ''} a-${h.attr}">
-    <div class="mission" data-act="habit" data-id="${h.id}">
+    <div class="mission" data-act="habit" data-id="${h.id}" role="checkbox" aria-checked="${done}" tabindex="0">
       <div class="check">✓</div>
       <div class="grow">
         <div class="m-name">${esc(h.name)}</div>
-        ${h.cue ? `<div class="m-cue">↳ ${esc(h.cue)}</div>` : ''}${goalTag(h)}<div class="m-meta">${st.n ? `<span class="streak">🔥 ${st.n}${st.unit}</span> ` : ''}${ATTRS[h.attr].icon} ${ATTRS[h.attr].name} · ${d.name} · ${freqLabel(h)}${h.perWeek ? ` · ${wk}/${h.perWeek} esta semana` : ''}${h.target ? ` · ${prog}/${h.target} ${esc(h.unit)}` : ''}</div>
+        ${h.cue ? `<div class="m-cue">↳ ${esc(h.cue)}</div>` : ''}${goalTag(h)}<div class="m-meta">${st.n ? `<span class="streak">🔥 ${st.n}${st.unit}</span> ` : ''}${ATTRS[h.attr].icon} ${ATTRS[h.attr].name} ${h.perWeek ? ` · ${wk}/${h.perWeek} esta semana` : ''}</div>
       </div>
       <div class="xp-chip">+${habitGain(h, mini).xp}</div>
     </div>
+    <button class="x-btn m-more" data-act="habit-menu" data-id="${h.id}" aria-label="Opciones de ${esc(h.name)}">⋯</button>
     ${tab === 'pend' && h.min && !done ? `<button class="min-row" data-dd="min" data-id="${h.id}"><span class="grow">Mínimo: ${esc(h.min)}</span><span>+${habitGain(h, true).xp}</span></button>` : ''}
     ${mini ? `<button class="min-row" data-dd="min-up" data-id="${h.id}"><span class="grow">Hiciste el mínimo. ¿Al final entera?</span><span>+${d.xp - habitGain(h, true).xp}</span></button>` : ''}
-    ${h.target ? `<div class="m-prog"><div class="mini-bar"><i style="width:${pct}%"></i></div>
-      ${tab === 'pend' || tab === 'done' ? `<button class="btn sm ghost" data-act="prog" data-id="${h.id}" data-d="-${step}">−${step}</button><button class="btn sm" data-act="prog" data-id="${h.id}" data-d="${step}">+${step}</button>` : ''}</div>` : ''}
-    ${tab === 'pend' && !h.perWeek && !inTruce(today()) ? `<button class="skip-link" data-act="skip" data-id="${h.id}">Omitir hoy</button>` : ''}
-    ${tab === 'skip' ? `<button class="skip-link" data-act="unskip" data-id="${h.id}">Recuperar</button>` : ''}
+    ${h.target ? `<div class="m-prog"><button class="btn ghost" data-act="prog" data-id="${h.id}" data-d="-${step}" aria-label="Quitar ${step}">−${step}</button>
+      <button class="m-count" data-act="habit-menu" data-id="${h.id}"><span><b>${prog}</b>/${h.target} ${esc(h.unit)}</span><span class="mini-bar"><i style="width:${pct}%"></i></span></button>
+      <button class="btn" data-act="prog" data-id="${h.id}" data-d="${step}" aria-label="Sumar ${step}">+${step}</button></div>` : ''}
+    ${tab === 'skip' ? `<button class="btn ghost card-btn" data-act="unskip" data-id="${h.id}">↺ Recuperar</button>` : ''}
   </div>`;
+}
+/** Todo lo que se puede hacer con una misión, al tocar ⋯ o su contador. */
+function habitMenu(id) {
+  const h = S.habits.find(x => x.id === id);
+  if (!h) return;
+  const L = dayLog(today()), done = !!L.done[id], left = Math.max(0, SKIPS_PER_WEEK - skipsThisWeek());
+  const canSkip = !done && !L.skipped?.[id] && !h.perWeek && !inTruce(today());
+  openModal(`<div class="panel"><div class="row between"><p class="sys-title">Misión</p><button class="x-btn" data-act="close-modal" aria-label="Cerrar">✕</button></div>
+    <div class="book-title">${esc(h.name)}</div>
+    <p class="muted" style="margin:4px 0 14px">${ATTRS[h.attr].icon} ${ATTRS[h.attr].name} · ${DIFFS[h.diff].name} · ${freqLabel(h)}</p>
+    ${h.target ? `<label class="f" for="hm-n">Llevas hoy (${esc(h.unit)})</label><div class="row"><input class="input grow" id="hm-n" type="number" inputmode="numeric" min="0" value="${L.prog?.[id] || ''}" placeholder="0"><button class="btn" data-act="hm-set" data-id="${id}">Apuntar</button></div>` : ''}
+    <button class="btn ${done ? 'ghost' : ''} block menu-b" data-act="hm-toggle" data-id="${id}">${done ? '↺ Marcar como no hecha' : `✓ Hecha · +${habitGain(h).xp} XP`}</button>
+    ${canSkip ? `<button class="btn ghost block menu-b" data-act="hm-skip" data-id="${id}" ${left ? '' : 'disabled'}>Omitir hoy</button>
+      <p class="muted small" style="margin:6px 0 0">${left ? `Sin castigo. Puedes omitir ${left} esta semana.` : 'Ya has omitido la de esta semana.'}</p>` : ''}
+    <button class="btn ghost block menu-b" data-act="hm-edit" data-id="${id}">✎ Editar misión</button></div>`);
+}
+/** Aviso con «Deshacer» sobre la barra de abajo, por si se ha tocado sin querer. */
+let undoFn = null, undoTimer = 0;
+function offerUndo(text, fn) {
+  undoFn = fn;
+  clearTimeout(undoTimer); undoTimer = setTimeout(hideUndo, 6000);
+  document.getElementById('undo-root').innerHTML = `<div class="undo"><span class="grow">${esc(text)}</span><button class="btn" data-act="undo">Deshacer</button></div>`;
+}
+function hideUndo() { undoFn = null; clearTimeout(undoTimer); document.getElementById('undo-root').innerHTML = ''; }
+/** Hace un cambio en una misión de hoy y ofrece deshacerlo si ha servido para completarla. */
+function markHabit(id, act) {
+  const h = S.habits.find(x => x.id === id), d = today(), L = dayLog(d), was = !!L.done[id], prog = L.prog?.[id] || 0, rescued = S.stats.rescues;
+  act();
+  if (was || !L.done[id] || S.stats.rescues !== rescued) { hideUndo(); return; }
+  offerUndo(`✓ ${h.name}`, () => {
+    if (today() !== d || !L.done[id]) return;
+    setHabitDone(h, false);
+    if (h.target) (L.prog ||= {})[id] = prog;
+    save(); render();
+  });
 }
 function missionsPanel(t, L) {
   const all = activeHabits(t);
@@ -2508,21 +2487,21 @@ function missionsPanel(t, L) {
   const pend = all.filter(h => !L.done[h.id] && !isSkipped(h) && !(h.perWeek && weekCount(h, t) >= h.perWeek));
   const done = all.filter(h => L.done[h.id] || (h.perWeek && weekCount(h, t) >= h.perWeek && !L.done[h.id]));
   const skipped = all.filter(h => isSkipped(h) && !L.done[h.id]);
-  const tab = ui.mtab || 'pend';
+  const tab = ui.mtab === 'skip' && !skipped.length ? 'pend' : ui.mtab || 'pend';
   const list = { pend, done, skip: skipped }[tab];
   const reqDone = req.filter(h => L.done[h.id]).length;
   let html = `<div class="panel"><div class="row between"><p class="sys-title">Misión diaria</p><span class="muted small">${inTruce(t) ? 'solo si te apetece' : `${reqDone}/${req.length}`}</span></div>
     <div class="tabs">
       <button class="tab ${tab === 'pend' ? 'on' : ''}" data-act="mtab" data-t="pend">Pendientes <b>${pend.length}</b></button>
       <button class="tab ${tab === 'done' ? 'on' : ''}" data-act="mtab" data-t="done">Hechas <b>${done.length}</b></button>
-      <button class="tab ${tab === 'skip' ? 'on' : ''}" data-act="mtab" data-t="skip">Omitidas <b>${skipped.length}</b></button>
-      <button class="tab add" data-act="new-habit">＋</button>
+      ${skipped.length ? `<button class="tab ${tab === 'skip' ? 'on' : ''}" data-act="mtab" data-t="skip">Omitidas <b>${skipped.length}</b></button>` : ''}
     </div>`;
-  if (!all.length) html += `<p class="muted">Hoy no tienes misiones. Pulsa ＋ para crear una.</p>`;
-  else if (!list.length) html += `<p class="muted">${tab === 'pend' ? 'Todo hecho por hoy. 💪' : tab === 'done' ? 'Aún no has completado ninguna.' : 'No has omitido nada.'}</p>`;
+  if (!all.length) html += `<p class="muted">Hoy no tienes misiones. Crea una con el botón de abajo.</p>`;
+  else if (!list.length) html += `<p class="muted">${tab === 'pend' ? 'Todo hecho por hoy. 💪' : 'Aún no has completado ninguna.'}</p>`;
   html += tab === 'pend' ? bySlot(list, h => missionCard(h, L, tab)) : list.map(h => missionCard(h, L, tab)).join('');
-  if (tab === 'pend' && pend.length && !planReady()) html += '<button class="btn ghost block sm" style="margin-top:4px" data-dd="plan">Dales momento y un plan B ›</button>';
-  if (tab === 'pend' && pend.length && !inTruce(t)) html += `<p class="muted small" style="margin:8px 0 0">${S.settings.hardMode ? 'Modo Duro: lo que no completes hoy te restará XP mañana. ' : ''}Puedes omitir ${Math.max(0, SKIPS_PER_WEEK - skipsThisWeek())} misión más esta semana sin castigo.</p>`;
+  if (tab === 'pend' && pend.length && !planReady()) html += '<button class="btn ghost block" style="margin-top:4px" data-dd="plan">Dales momento y un plan B ›</button>';
+  if (tab === 'pend' && pend.length && !inTruce(t)) html += `<p class="muted small" style="margin:8px 0 0">${S.settings.hardMode ? 'Modo Duro: lo que no completes hoy te restará XP mañana. ' : ''}Toca ⋯ para omitir una misión o cambiarla.</p>`;
+  html += '<button class="btn ghost block" style="margin-top:12px" data-act="new-habit">＋ Nueva misión</button>';
   return html + '</div>';
 }
 
@@ -2573,7 +2552,7 @@ function renderOnboarding() {
       <p class="muted" style="margin-top:0">¿Qué creencia sobre ti mismo te está frenando? Se convertirá en un jefe con barra de vida. Cada acción que la contradiga le hará daño.</p>
       <label class="f">Creencia limitante</label><input class="input" id="ob-belief" value="${esc(o.belief)}" placeholder="Ej: ${esc(BELIEF_EXAMPLES[0])}">
       <label class="f">Nueva verdad</label><input class="input" id="ob-truth" value="${esc(o.truth)}" placeholder="Ej: Soy alguien que cumple lo que se propone">
-      <div class="row" style="margin-top:14px"><button class="btn ghost" data-act="ob-back">Atrás</button><button class="btn grow" data-act="ob-next">${o.belief ? 'Continuar' : 'Continuar'}</button></div>
+      <div class="row" style="margin-top:14px"><button class="btn ghost" data-act="ob-back">Atrás</button><button class="btn grow" data-act="ob-next">Continuar</button></div>
       <p class="muted small">Puedes dejarlo vacío y crearlo más tarde.</p></div>`;
   return `${steps}<div class="panel danger"><p class="sys-title">Modo Duro</p>
       <p style="margin-top:0">Si lo activas:</p>
@@ -2641,7 +2620,7 @@ function importData(file) {
 /* ======================= Eventos ======================= */
 document.addEventListener('click', e => {
   const tabBtn = e.target.closest('[data-tab]');
-  if (tabBtn) { ui.tab = tabBtn.dataset.tab; render(); window.scrollTo(0, 0); return; }
+  if (tabBtn) { ui.tab = tabBtn.dataset.tab; ui.tool = ui.sys = ui.ptab = null; render(); window.scrollTo(0, 0); return; }
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const act = el.dataset.act, id = el.dataset.id;
@@ -2663,13 +2642,6 @@ document.addEventListener('click', e => {
     case 'medit-preset': ui.meditMin = +el.dataset.min; render(); break;
     case 'medit-start': startMedit(); break;
     case 'medit-cancel': S.medit = null; save(); render(); break;
-    case 'wo-start': S.workout = { startAt: Date.now(), exercises: [] }; unlockAudio(); save(); render(); break;
-    case 'wo-add-ex': addExercise(); break;
-    case 'wo-add-set': addSet(+el.dataset.i); break;
-    case 'wo-del-set': S.workout.exercises[+el.dataset.i].sets.splice(+el.dataset.j, 1); save(); render(); break;
-    case 'wo-rest': unlockAudio(); S.workout.restEnd = Date.now() + (+el.dataset.s) * 1000; S.workout.restBeeped = false; save(); render(); break;
-    case 'wo-finish': finishWorkout(); break;
-    case 'wo-cancel': confirmModal('Descartar entreno', 'Se borrará el entreno en curso sin dar XP.', () => { S.workout = null; save(); render(); }, 'Descartar'); break;
     case 'book-add': addBook(); break;
     case 'rl-add': addToReadList(); break;
     case 'rl-move': moveInReadList(id, +el.dataset.d); break;
@@ -2701,9 +2673,16 @@ document.addEventListener('click', e => {
     case 'rel-cancel': clearInterval(relTimer); ui.rel = null; closeModal(); break;
     case 'journal-mood': ui.mood = +el.dataset.m; document.querySelectorAll('.mood').forEach(x => x.classList.toggle('on', x === el)); break;
     case 'journal-del': confirmModal('Borrar entrada', 'La entrada se eliminará del diario.', () => { S.journal = S.journal.filter(j => j.id !== id); save(); render(); }, 'Borrar'); break;
-    case 'habit': toggleHabit(id); break;
-    case 'prog': addProgress(id, +el.dataset.d); break;
-    case 'skip': skipHabit(id); break;
+    case 'habit': markHabit(id, () => toggleHabit(id)); break;
+    case 'prog': markHabit(id, () => addProgress(id, +el.dataset.d)); break;
+    case 'habit-menu': habitMenu(id); break;
+    case 'hm-toggle': closeModal(); markHabit(id, () => toggleHabit(id)); break;
+    case 'hm-set': { const n = Math.max(0, Math.round(+document.getElementById('hm-n').value || 0)); closeModal(); markHabit(id, () => addProgress(id, n - (dayLog(today()).prog?.[id] || 0))); break; }
+    case 'hm-skip': closeModal(); if (skipHabit(id)) offerUndo('Omitida por hoy', () => unskipHabit(id)); break;
+    case 'hm-edit': habitModal(id); break;
+    case 'undo': { const fn = undoFn; hideUndo(); fn?.(); break; }
+    case 'sys': ui.sys = el.dataset.t; render(); window.scrollTo(0, 0); break;
+    case 'ptab': ui.ptab = el.dataset.t; render(); window.scrollTo(0, 0); break;
     case 'unskip': unskipHabit(id); break;
     case 'mtab': ui.mtab = el.dataset.t; render(); break;
     case 'range': ui.range = el.dataset.r; render(); break;
@@ -2772,7 +2751,7 @@ document.addEventListener('click', e => {
     case 'goal-link': linkHabit(id); break;
     case 'edit-habit': habitModal(id); break;
     case 'save-habit': saveHabit(id || null); break;
-    case 'delete-habit': deleteHabit(id); break;
+    case 'delete-habit': closeModal(); confirmModal('Eliminar misión', 'Deja de aparecer en tus misiones. Lo que ya hiciste se conserva en tu historial.', () => deleteHabit(id), 'Eliminar'); break;
     case 'save-profile':
       S.profile.name = document.getElementById('p-name').value.trim() || 'Cazador';
       S.profile.goal = document.getElementById('p-goal').value.trim();

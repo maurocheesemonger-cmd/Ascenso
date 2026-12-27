@@ -62,13 +62,13 @@ function goPrep(id) {
   if (id === 'plan') { planModal(); return; }
   const to = { habits: ['system'], goal: ['goals'], train: ['focus', 'today'], challenge: ['focus', 'challenge'], climb: ['focus'], boss: ['bosses'], list: ['focus'], backup: ['system'] }[id];
   ui.tab = to[0];
+  ui.tool = ui.ptab = null; ui.sys = to[0] === 'system' ? id : null;
   if (id === 'climb') ui.tool = 'paths';
   else if (id === 'list') ui.tool = 'face';
   else if (to[1]) { ui.tool = 'workout'; ui.trv = to[1]; }
   if (id === 'goal') ui.gyear = +START_PLAN.slice(0, 4);
   render();
-  if (id === 'backup') document.getElementById('import-file').closest('.panel').scrollIntoView({ block: 'center' });
-  else if (id === 'list') document.getElementById('dl-text').closest('.panel').scrollIntoView({ block: 'center' });
+  if (id === 'list') document.getElementById('dl-text').closest('.panel').scrollIntoView({ block: 'center' });
   else window.scrollTo(0, 0);
 }
 
