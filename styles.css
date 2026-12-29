@@ -1065,3 +1065,37 @@ html.no-anim .wave i { animation: none; }
 input[type=checkbox] { width: 28px; height: 28px; }
 html.no-anim .undo { animation: none; }
 @media (prefers-reduced-motion: reduce) { .undo { animation: none; } }
+
+/* ---------- Semana Infernal (infernal.js) ---------- */
+.panel.cave { background: linear-gradient(180deg, color-mix(in srgb, var(--orange) 16%, var(--card)), var(--card) 240px); border-left: 6px solid var(--orange); }
+.cave .sys-title, .cave-banner > span:first-child { color: var(--orange); }
+.cave-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin: 10px 0; }
+.cave-strip button { min-width: 0; min-height: 50px; padding: 4px 0; background: var(--card2); border: 2px solid var(--ink); border-radius: 3px; color: var(--text); cursor: pointer; }
+.cave-strip small { display: block; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.cave-strip b { font-family: var(--display); font-weight: 400; font-size: 17px; }
+.cave-strip .miss { opacity: .6; }
+.cave-strip .full { background: var(--orange); color: var(--ink); } .cave-strip .full small { color: var(--ink); }
+.cave-strip .on { outline: 2px solid var(--text); outline-offset: 1px; }
+.cave-sum { margin: 14px 0 8px; font-size: 15px; }
+.cave-retos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 12px; }
+.cave-retos span { min-width: 0; padding: 6px 0; text-align: center; font-size: 12px; background: var(--card2); border-bottom: 3px solid var(--pc); border-radius: 2px; }
+.cave-retos b { display: block; font-family: var(--mono); font-size: 14px; }
+.cave-retos .full { background: var(--pc); color: var(--ink); }
+.cave-row { display: flex; align-items: stretch; margin-bottom: 6px; background: var(--card2); border: 2px solid var(--ink); border-left: 6px solid var(--pc); border-radius: 3px; }
+.cave-tick { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: 56px; padding: 8px 10px; text-align: left; background: none; border: 0; color: var(--text); font: inherit; cursor: pointer; }
+.cave-tick.still { min-height: 40px; cursor: default; }
+.cave-tick.still .m-name { font-family: inherit; font-size: 15px; color: var(--muted); }
+.cave-tick .m-name, .cave-tick .m-meta { display: block; }
+.cave-tick .m-name { font-size: 15px; }
+.cave-t { flex: none; width: 44px; font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--muted); }
+.cave-row.now { outline: 2px solid var(--amber); } .cave-row.now .cave-t { color: var(--amber); }
+.cave-row.done { background: #1c1813; } html.arc .cave-row.done { background: var(--done); }
+.cave-row.done .check { background: var(--pc); border-color: var(--ink); color: var(--ink); }
+.cave-row.done .m-name { color: var(--muted); text-decoration: line-through; } .cave-row.done .m-meta { display: none; }
+.cave-go { flex: none; width: 46px; font-size: 22px; background: none; border: 0; border-left: 1px dashed var(--line); color: var(--text); cursor: pointer; }
+.cave-edit { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 6px 4px 6px 10px; text-align: left; background: none; border: 0; border-left: 4px solid var(--pc); border-bottom: 1px dashed var(--line); color: var(--text); font: inherit; font-size: 15px; }
+button.cave-edit { cursor: pointer; }
+.cave-edit b { font-weight: 600; } .cave-edit small { display: block; font-size: 12px; color: var(--muted); }
+.cave-rule { margin: 10px 0; padding-left: 10px; border-left: 4px solid var(--pc); font-size: 14px; } .cave-rule b { display: block; }
+.cave-all { gap: 10px; min-height: 44px; margin-top: 12px; font-size: 15px; }
+.cave-banner { border-left-color: var(--orange); }

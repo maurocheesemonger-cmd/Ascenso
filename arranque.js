@@ -24,6 +24,7 @@ function prepItems() {
     { id: 'goal', name: `Propósito principal de ${year}`, auto: true, ok: !!goal, hint: goal ? goal.title : 'Todavía no lo has elegido' },
     { id: 'train', name: 'Tus números de entreno', auto: true, ok: !!t.reviewed, hint: t.reviewed ? `Banca ${t.bench.kg} kg · ${t.pull.max} dominadas · ${t.dips.max} fondos` : 'Comprueba tus cargas en Pilares y pulsa «Están al día» en Hoy' },
     { id: 'challenge', name: 'Reto mensual de Miguel', auto: true, ok: !!t.challenge && !t.challenge.sample, hint: t.challenge?.sample ? 'Sigue puesto el de septiembre' : t.challenge?.title || 'Sin reto' },
+    ...(S.cave?.jan ? [{ id: 'cave', name: 'Semana Infernal', hint: 'Repasa horas y tareas. La activas tú el día 1' }] : []),
     { id: 'climb', name: 'Reto de flexiones pica', auto: true, ok: !!climb, hint: climb ? `Preparado: 1 el ${dayMonth(climb.start)} y una más cada día` : 'Sin preparar' },
     { id: 'boss', name: 'La creencia que quieres romper', auto: true, ok: own.length > 0, hint: own.length ? own.map(b => b.name).join(', ') : 'Aún no has creado un jefe tuyo' },
     { id: 'list', name: 'Lista de lo que te incomoda', auto: true, ok: listed >= 3, hint: listed ? `${listed} ${listed === 1 ? 'cosa escrita' : 'cosas escritas'}${listed < 3 ? ' · mejor 3 o más' : ''}` : 'Vacía. De aquí saldrán misiones sorpresa' },
@@ -60,10 +61,11 @@ function prepModal() {
 function goPrep(id) {
   closeModal();
   if (id === 'plan') { planModal(); return; }
-  const to = { habits: ['system'], goal: ['goals'], train: ['focus', 'today'], challenge: ['focus', 'challenge'], climb: ['focus'], boss: ['bosses'], list: ['focus'], backup: ['system'] }[id];
+  const to = { habits: ['system'], goal: ['goals'], train: ['focus', 'today'], challenge: ['focus', 'challenge'], climb: ['focus'], boss: ['bosses'], list: ['focus'], cave: ['focus'], backup: ['system'] }[id];
   ui.tab = to[0];
   ui.tool = ui.ptab = null; ui.sys = to[0] === 'system' ? id : null;
   if (id === 'climb') ui.tool = 'paths';
+  else if (id === 'cave') ui.tool = 'cave';
   else if (id === 'list') ui.tool = 'face';
   else if (to[1]) { ui.tool = 'workout'; ui.trv = to[1]; }
   if (id === 'goal') ui.gyear = +START_PLAN.slice(0, 4);
