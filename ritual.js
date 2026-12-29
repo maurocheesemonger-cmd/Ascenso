@@ -297,7 +297,7 @@ document.addEventListener('click', e => {
   if (!el || el.disabled) return;
   const id = el.dataset.id;
   switch (el.dataset.rt) {
-    case 'yd-habit': { const p = yesterdayPending(); if (!p) { processDays(); render(); break; } toggleHabit(id, p.y); afterYesterdayMark(); break; }
+    case 'yd-habit': { const p = yesterdayPending(); if (!p) { processDays(); render(); break; } toggleHabit(id, p.y); fillCave(id, p.y); afterYesterdayMark(); break; }
     case 'yd-surprise': { const p = yesterdayPending(); if (dayDef(p?.surprise?.path)?.allday) { openDayPath(p.surprise.path, p.y); break; } if (p?.surprise) completeSurprise(p.surprise); afterYesterdayMark(); break; }
     case 'yd-penalty': { const p = yesterdayPending(); if (p?.penalty) completePenalty(p.y); afterYesterdayMark(); break; }
     case 'yd-close': closeYesterday(); break;

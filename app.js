@@ -194,9 +194,10 @@ function defaultState() {
     lastProcessed: null,
     milestonesSeen: [],
     events: [],
-    stats: { habitsDone: 0, perfectDays: 0, reflections: 0, bossHits: 0, bossKills: 0, surprisesDone: 0, penaltiesDone: 0, focusSessions: 0, focusMinutes: 0, breathSessions: 0, meditSessions: 0, meditMinutes: 0, workouts: 0, booksDone: 0, journalEntries: 0, goalSteps: 0, goalsDone: 0, releases: 0, faces: 0, rescues: 0, routines: 0, impulses: 0, rewards: 0, principlesApplied: 0, mentorAnswers: 0, pathShugyo: 0, pathHara: 0, pathPica: 0, pathSeiza: 0, pathShokunin: 0, pathGaman: 0, pathGambaru: 0, pathOwn: 0 },
+    stats: { habitsDone: 0, perfectDays: 0, reflections: 0, bossHits: 0, bossKills: 0, surprisesDone: 0, penaltiesDone: 0, focusSessions: 0, focusMinutes: 0, breathSessions: 0, meditSessions: 0, meditMinutes: 0, workouts: 0, booksDone: 0, journalEntries: 0, goalSteps: 0, goalsDone: 0, releases: 0, faces: 0, rescues: 0, routines: 0, impulses: 0, rewards: 0, principlesApplied: 0, mentorAnswers: 0, pathShugyo: 0, pathHara: 0, pathPica: 0, pathSeiza: 0, pathShokunin: 0, pathGaman: 0, pathGambaru: 0, pathOwn: 0, caveDays: 0 },
     achievements: {}, // id -> fecha
     paths: newPaths(), // senderos (senderos.js)
+    cave: null, // Semana Infernal (infernal.js)
     truces: [], awayNo: null, rescue: null, rescuedAt: null, // días difíciles (dias.js)
     routines: [], routineRun: null, // rutinas encadenadas (rutinas.js)
     impulse: null, impulses: [], loot: { coins: 0, rewards: [], log: [] }, // impulso.js
@@ -237,6 +238,7 @@ function migrate(st, backfill) {
   st.achievements ||= {};
   st.goals ||= [];
   migratePaths(st);
+  seedCave(st);
   return st;
 }
 function save() {
@@ -352,7 +354,7 @@ function evolutionModal() {
 
 /* ======================= Lógica de días ======================= */
 const dayMatches = (h, d) => !h.days || h.days.length === 0 || h.days.includes(parseDate(d).getDay());
-const activeHabits = d => S.habits.filter(h => h.createdAt <= d && (!h.archivedAt || h.archivedAt > d) && dayMatches(h, d));
+const activeHabits = d => S.habits.filter(h => h.createdAt <= d && (!h.archivedAt || h.archivedAt > d) && dayMatches(h, d) && caveFits(h, d));
 const dayLog = d => (S.log[d] ||= { done: {} });
 /** Misiones que cuentan para el día: diarias/por días, no semanales y no omitidas. En tregua, ninguna. */
 const requiredHabits = d => { if (inTruce(d)) return []; const L = S.log[d] || {}; return activeHabits(d).filter(h => !h.perWeek && !L.skipped?.[h.id]); };
@@ -372,8 +374,8 @@ function weekCount(h, d) {
 function habitStreak(h) {
   const t = today();
   if (h.perWeek) {
-    // las semanas con tregua piden menos veces, en proporción a los días que quedan
-    const need = ws => Math.ceil(h.perWeek * (7 - truceDays(ws, addDays(ws, 6))) / 7);
+    // las semanas con tregua o Semana Infernal piden menos veces, en proporción a los días que quedan
+    const need = ws => Math.ceil(h.perWeek * (7 - restDays(ws, addDays(ws, 6))) / 7);
     let n = weekCount(h, t) >= h.perWeek ? 1 : 0;
     for (let ws = addDays(weekStart(t), -7); ws >= weekStart(h.createdAt); ws = addDays(ws, -7)) {
       if (!need(ws)) continue;
@@ -384,7 +386,7 @@ function habitStreak(h) {
   let n = S.log[t]?.done?.[h.id] ? 1 : 0;
   for (let d = addDays(t, -1); d >= h.createdAt; d = addDays(d, -1)) {
     if (!dayMatches(h, d) || S.log[d]?.skipped?.[h.id]) continue;
-    if (S.log[d]?.done?.[h.id]) n++; else if (inTruce(d)) continue; else break;
+    if (S.log[d]?.done?.[h.id]) n++; else if (restsOn(h, d)) continue; else break;
   }
   return { n, unit: 'd' };
 }
@@ -393,6 +395,7 @@ const stepFor = h => h.target <= 20 ? 1 : h.target <= 60 ? 5 : h.target <= 500 ?
 /** Cierra los días pasados que aún no se han procesado: rachas, Modo Duro y misión sorpresa. */
 function processDays() {
   if (!S.startDate) return;
+  ensureCave();
   const t = today();
   const yesterday = addDays(t, -1);
   let d = S.lastProcessed ? addDays(S.lastProcessed, 1) : S.startDate;
@@ -432,7 +435,7 @@ function processDays() {
       const ws = weekStart(d);
       for (const h of S.habits.filter(x => x.perWeek && x.createdAt <= d && (!x.archivedAt || x.archivedAt > ws))) {
         const from = h.createdAt > ws ? h.createdAt : ws;
-        const daysActive = diffDays(from, d) + 1 - truceDays(from, d);
+        const daysActive = diffDays(from, d) + 1 - restDays(from, d);
         const need = Math.ceil(h.perWeek * Math.min(7, daysActive) / 7);
         const got = weekCount(h, d);
         if (got < need && S.settings.hardMode) {
@@ -446,7 +449,7 @@ function processDays() {
     for (const s of Object.values(S.surprises)) {
       if (s.date === d && !s.done && !s.resolved) {
         s.resolved = true;
-        if (inTruce(d)) { s.truce = true; continue; } // no cuenta como fallo: volverá a salir si queda semana
+        if (inTruce(d) || inCave(d)) { s.truce = true; continue; } // no cuenta como fallo: volverá a salir si queda semana
         const fail = s.fail ?? TIERS[currentTier()].fail;
         gainXP(-fail, null, 0, true);
         addEvent(`Misión sorpresa fallida: −${fail} XP`, 'down');
@@ -464,6 +467,7 @@ function processDays() {
     }
   }
   closePaths();
+  closeCave();
   ensureSurprise(t);
   checkMilestones();
   save();
@@ -471,7 +475,7 @@ function processDays() {
 
 /** Reparte las misiones sorpresa de la semana en días al azar y distintos, desde hoy hasta el domingo. */
 function ensureSurprise(t) {
-  if (inTruce(t)) return;
+  if (inTruce(t) || inCave(t)) return;
   const wk = weekStart(t);
   const slots = Array.from({ length: SURPRISES_PER_WEEK }, (_, i) => i ? `${wk}#${i + 1}` : wk);
   const live = slots.filter(k => S.surprises[k] && !S.surprises[k].truce); // las que cayeron en tregua se vuelven a sortear
@@ -479,7 +483,7 @@ function ensureSurprise(t) {
   const want = left >= SURPRISE_FULL_WEEK ? SURPRISES_PER_WEEK : 1;
   const used = live.map(k => S.surprises[k].date);
   // Si la semana ya tenía alguna, la que falta sale a partir de mañana, no a mitad de hoy.
-  const days = Array.from({ length: left }, (_, i) => addDays(t, i)).filter(d => !used.includes(d) && !(live.length && d === t));
+  const days = Array.from({ length: left }, (_, i) => addDays(t, i)).filter(d => !used.includes(d) && !(live.length && d === t) && !inCave(d));
   for (const k of slots.filter(x => !live.includes(x)).slice(0, Math.max(0, want - live.length))) {
     if (!days.length) break;
     const [date] = days.splice(Math.floor(Math.random() * days.length), 1);
@@ -507,7 +511,7 @@ function rollChallenge(sp, exclude) {
   Object.assign(sp, { text: m.t, attr: m.a, cat: m.c, path: m.path || null, tier: m.tier, xp: TIERS[m.tier].xp, fail: TIERS[m.tier].fail, bossId: boss ? boss.id : null, custom: !!m.id });
 }
 function todaysSurprise() {
-  if (inTruce(today())) return undefined;
+  if (inTruce(today()) || inCave(today())) return undefined;
   const sp = Object.values(S.surprises).find(s => s.date === today());
   if (sp && !sp.text) { rollChallenge(sp); save(); }
   return sp;
@@ -786,8 +790,7 @@ function renderMissions() {
         ${sp.rerolled ? '<span class="muted small">Ya cambiado</span>' : `<button class="btn sm ghost" data-act="reroll">↻ Cambiar (−${REROLL_COST} XP)</button>`}</div>`}</div>`;
   }
 
-  html += routineBanner();
-  html += missionsPanel(t, L);
+  html += inCave(t) ? cavePanel(t) : routineBanner() + missionsPanel(t, L) + caveBanner();
   html += activeChallenges();
   html += trainTodayPanel();
   html += quickRow();
@@ -1316,6 +1319,7 @@ const ACHIEVEMENTS = [
   { id: 'perfect10', icon: '✓', name: 'Diez de diez', desc: 'Consigue 10 días perfectos.', xp: 120, goal: 10, m: s => s.stats.perfectDays },
   { id: 'streak3', icon: '🔥', name: 'En racha', desc: 'Racha de 3 días.', xp: 40, goal: 3, m: s => s.bestStreak },
   { id: 'streak7', icon: '🔥', name: 'Semana de hierro', desc: 'Racha de 7 días.', xp: 80, goal: 7, m: s => s.bestStreak },
+  { id: 'cave7', icon: 'VII', name: 'Semana Infernal', desc: 'Completa los cinco retos los siete días.', xp: 300, goal: 7, m: s => s.stats.caveDays },
   { id: 'streak21', icon: '🔥', name: 'Forja del hábito', desc: 'Racha de 21 días.', xp: 200, goal: 21, m: s => s.bestStreak },
   { id: 'streak66', icon: '🔥', name: 'Inquebrantable', desc: 'Racha de 66 días.', xp: 500, goal: 66, m: s => s.bestStreak },
   { id: 'hit1', icon: '⚔', name: 'Primer golpe', desc: 'Golpea a un jefe por primera vez.', xp: 20, goal: 1, m: s => s.stats.bossHits },
@@ -2342,7 +2346,7 @@ function completionIn(days) {
   for (const h of S.habits.filter(x => x.perWeek)) {
     const act = days.filter(d => h.createdAt <= d && (!h.archivedAt || h.archivedAt > d));
     if (!act.length) continue;
-    const need = Math.ceil(h.perWeek * act.filter(d => !inTruce(d)).length / 7);
+    const need = Math.ceil(h.perWeek * act.filter(d => !restsOn(h, d)).length / 7);
     const got = act.filter(d => S.log[d]?.done?.[h.id]).length;
     req += need; done += Math.min(got, need);
   }
@@ -2352,13 +2356,13 @@ function habitPctIn(h, days) {
   const act = days.filter(d => h.createdAt <= d && (!h.archivedAt || h.archivedAt > d));
   if (h.perWeek) {
     if (!act.length) return null;
-    const asked = act.filter(d => !inTruce(d)).length;
+    const asked = act.filter(d => !restsOn(h, d)).length;
     if (!asked) return null;
     const need = Math.max(1, Math.ceil(h.perWeek * asked / 7));
     const got = act.filter(d => S.log[d]?.done?.[h.id]).length;
     return { got, need, pct: Math.min(1, got / need) };
   }
-  const reqD = act.filter(d => dayMatches(h, d) && !inTruce(d) && !S.log[d]?.skipped?.[h.id]);
+  const reqD = act.filter(d => dayMatches(h, d) && !restsOn(h, d) && !S.log[d]?.skipped?.[h.id]);
   if (!reqD.length) return null;
   const got = reqD.filter(d => S.log[d]?.done?.[h.id]).length;
   return { got, need: reqD.length, pct: got / reqD.length };
