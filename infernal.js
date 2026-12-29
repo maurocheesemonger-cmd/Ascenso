@@ -1,6 +1,6 @@
 /* Ascenso · Semana Infernal: del 1 al 7 de enero, un plan por horas y cinco retos diarios que ocupan el sitio de las misiones.
  * Cada tarea del plan suma a un reto; el reto es una misión más (h.cave), así que XP, racha y Modo Duro funcionan igual.
- * Se carga antes que app.js y usa sus funciones cuando ya están disponibles.
+ * Está guardada en Kit y se activa a mano; terminada, se puede preparar otra. Se carga antes que app.js y usa sus funciones cuando ya están disponibles.
  */
 'use strict';
 
@@ -61,35 +61,70 @@ function cavePlan(n) {
 }
 
 /* ======================= Estado ======================= */
-// S.cave = { on, start, end, plan: { día: [tareas] }, ticks: { día: { tarea: 1 } }, full, hits, closed }
-/** Se deja preparada una sola vez, y solo si la app ya se usaba. */
-function seedCave(st) {
-  const end = addDays(CAVE_START, CAVE_DAYS - 1);
-  if (st.cave || !st.startDate || st.startDate > end || today() > end) return;
+// S.cave = { jan, on, start, end, plan: { día: [tareas] }, ticks: { día: { tarea: 1 } }, full, hits, closed, past: [{ start, end }] }
+// Vive en Kit: preparada (on = false), en marcha (on) o terminada (closed). Nunca arranca sola.
+const janEnd = () => addDays(CAVE_START, CAVE_DAYS - 1);
+function newCave(jan, start, days, past = []) {
   const plan = {};
-  for (let i = 0; i < CAVE_DAYS; i++) plan[addDays(CAVE_START, i)] = cavePlan(i + 1);
-  st.cave = { on: true, start: CAVE_START, end, plan, ticks: {}, full: {}, hits: {}, closed: false };
+  days.forEach((list, i) => { plan[addDays(start, i)] = list; });
+  return { jan, on: false, start, end: addDays(start, days.length - 1), plan, ticks: {}, full: {}, hits: {}, closed: false, past };
 }
-const inCave = d => !!S.cave?.on && d >= S.cave.start && d <= S.cave.end;
+/** Otra semana: siete días corrientes, copiados de los de la anterior si los hay. */
+function nextCave(old) {
+  const ds = old ? caveDates(old) : [], copy = (i, n) => JSON.parse(JSON.stringify(old?.plan[ds[i]] || cavePlan(n)));
+  const past = old ? [...old.past, ...(old.on ? [{ start: old.start, end: old.end }] : [])] : [];
+  return newCave(false, addDays(today(), 1), Array.from({ length: CAVE_DAYS }, (_, i) => i < 6 ? copy(4, 5) : copy(6, 7)), past);
+}
+function moveCave(start) {
+  const c = S.cave, lists = caveDates().map(d => c.plan[d]);
+  Object.assign(c, newCave(c.jan, start, lists, c.past));
+}
+/** El kit siempre está disponible, también después de borrar todos los datos. */
+function caveKit() {
+  S.cave ||= today() > janEnd() ? nextCave() : newCave(true, CAVE_START, Array.from({ length: CAVE_DAYS }, (_, i) => cavePlan(i + 1)));
+  const c = S.cave;
+  if (!c.on && !c.closed) {
+    if (c.jan && today() > c.end) S.cave = nextCave(c);
+    else if (!c.jan && c.start < today()) moveCave(today());
+  }
+  return S.cave;
+}
+/** La de enero se activa desde el día 1 y acaba siempre el 7, aunque se active más tarde. */
+const caveReady = () => { const c = caveKit(); return !c.on && !c.closed && (!c.jan || today() >= CAVE_START); };
+function activateCave() {
+  if (!caveReady()) return;
+  const c = S.cave, t = today();
+  for (const d of Object.keys(c.plan)) if (d < t) delete c.plan[d];
+  if (c.start < t) c.start = t;
+  c.on = true;
+  addEvent(`${CAVE_NAME} activada`, 'up');
+  processDays();
+  ui.tab = 'missions'; ui.tool = null; render(); window.scrollTo(0, 0);
+  toast(c.start > t ? `Empieza el ${dayMonth(c.start)}` : 'Entras en la cueva');
+}
+const caveRuns = d => !!S.cave?.on && d >= S.cave.start && d <= S.cave.end;
+const inCave = d => caveRuns(d) || !!S.cave?.past.some(x => d >= x.start && d <= x.end);
 /** Ese día la misión descansa: por tregua o porque la Semana Infernal ocupa su sitio. */
 const restsOn = (h, d) => inTruce(d) || (!h.cave && inCave(d));
 function restDays(a, b) { let n = 0; for (let d = a; d <= b; d = addDays(d, 1)) if (inTruce(d) || inCave(d)) n++; return n; }
 const caveTasks = (d, r) => (S.cave?.plan[d] || []).filter(x => !r || x.r === r);
 const caveTicked = (d, k) => !!S.cave.ticks[d]?.[k];
-const caveFits = (h, d) => h.cave ? inCave(d) && caveTasks(d, h.cave).length > 0 : !inCave(d);
+const caveFits = (h, d) => h.cave ? !caveRuns(d) || caveTasks(d, h.cave).length > 0 : !inCave(d);
+/** Misión del reto r en la semana en curso (las de semanas anteriores se quedan archivadas). */
+const caveHabit = r => S.habits.find(h => h.cave && (!r || h.cave === r) && h.archivedAt > S.cave.start);
 const caveDayNo = d => diffDays(S.cave.start, d) + 1;
-const caveDates = () => Object.keys(S.cave.plan).filter(d => d <= S.cave.end).sort();
+const caveDates = (c = S.cave) => Object.keys(c.plan).filter(d => d <= c.end).sort();
 const caveDone = (d, r) => { const ts = caveTasks(d, r); return ts.length > 0 && ts.every(x => caveTicked(d, x.k)); };
 const caveLive = d => Object.keys(CAVE_RETOS).filter(r => caveTasks(d, r).length);
 const caveFull = d => caveLive(d).length > 0 && caveLive(d).every(r => caveDone(d, r));
 
-/** Crea los cinco retos como misiones al llegar el día 1 (y otra vez si se empieza de cero durante la semana). */
+/** Con la semana activada, crea los cinco retos como misiones al llegar su primer día (y otra vez si se empieza de cero durante la semana). */
 function ensureCave() {
-  const c = S.cave, t = today();
-  if (!c?.on || c.closed || t < c.start || S.habits.some(h => h.cave)) return;
+  const c = caveKit(), t = today();
+  if (!c.on || c.closed || t < c.start || caveHabit()) return;
   const from = S.startDate > c.start ? S.startDate : c.start;
   if (from > c.end) return;
-  for (const [r, x] of Object.entries(CAVE_RETOS)) S.habits.push({ id: `cave-${r}`, cave: r, name: x.full, attr: x.attr, diff: CAVE_DIFF, days: [], createdAt: from, archivedAt: addDays(c.end, 1) });
+  for (const [r, x] of Object.entries(CAVE_RETOS)) S.habits.push({ id: `cave-${r}-${c.start}`, cave: r, name: x.full, attr: x.attr, diff: CAVE_DIFF, days: [], createdAt: from, archivedAt: addDays(c.end, 1) });
   delete c.full[t]; delete c.hits[t]; // contadores y jefes acaban de volver a cero
   if (inCave(t)) syncCave(t);
 }
@@ -97,7 +132,7 @@ function ensureCave() {
 function syncCave(d) {
   const c = S.cave;
   for (const r of Object.keys(CAVE_RETOS)) {
-    const h = S.habits.find(x => x.cave === r), done = caveDone(d, r);
+    const h = caveHabit(r), done = caveDone(d, r);
     if (h && d >= h.createdAt && !!dayLog(d).done[h.id] !== done) setHabitDone(h, done, d);
   }
   const full = caveFull(d);
@@ -136,7 +171,7 @@ function closeCave() {
 /** Lo que falta de libro, repartido entre los días que quedan hasta el 4. */
 function caveHint(x, d) {
   if (x.k !== 'libro') return x.h;
-  const n = caveDayNo(d), bk = MENTOR_BOOKS.find(b => b.id === 'no-me-puedes-lastimar'), cur = currentBook();
+  const n = diffDays(CAVE_START, d) + 1, bk = MENTOR_BOOKS.find(b => b.id === 'no-me-puedes-lastimar'), cur = currentBook();
   const closed = (S.books || []).some(b => b.finishedAt && isMentorBook(bk, b));
   if (n > 4 || closed) return x.h || (cur && !isMentorBook(bk, cur) ? `Sigues con «${cur.title}»` : closed ? 'Goggins cerrado. Sigue con el siguiente de tu lista' : '');
   if (!cur || !isMentorBook(bk, cur) || !cur.total) return x.h || 'Ciérralo entre el 2 y el 4';
@@ -169,18 +204,34 @@ function cavePanel(d) {
     <p class="muted small" style="margin:10px 0 0">${S.settings.hardMode ? 'Modo Duro: cada reto sin cerrar te restará XP mañana. ' : ''}Tus misiones de siempre y las sorpresa descansan hasta el final de la semana.</p>
     <button class="btn ghost block" style="margin-top:12px" data-cv="plan" data-d="${d}">Ver y cambiar el plan</button></div>`;
 }
-/** Antes del día 1: acceso al plan para revisarlo. */
+/** Aviso en Misiones: activarla cuando ya se puede (solo la de enero) o cuenta atrás si está activada para más adelante. */
 function caveBanner() {
-  const c = S.cave, left = c ? diffDays(today(), c.start) : 0;
-  if (!c?.on || c.closed || left <= 0) return '';
-  return `<button class="goal-banner cave-banner" data-cv="plan"><span>▲</span><span class="grow"><small>${left === 1 ? 'Empieza mañana' : `Empieza en ${left} días`}</small><b>${CAVE_NAME}: revisa el plan</b></span><span>›</span></button>`;
+  const c = caveKit();
+  if (c.closed) return '';
+  const left = diffDays(today(), c.start);
+  const [small, text] = c.on ? [left === 1 ? 'Empieza mañana' : `Empieza en ${left} días`, CAVE_NAME] : c.jan && caveReady() ? ['Guardada en Kit', `Activa la ${CAVE_NAME}`] : [];
+  return text ? `<button class="goal-banner cave-banner" data-act="tool-go" data-t="cave"><span>▲</span><span class="grow"><small>${small}</small><b>${text}</b></span><span>›</span></button>` : '';
+}
+/** Kit › Semana Infernal. */
+function caveSection() {
+  const c = caveKit(), ds = caveDates(), t = today(), live = c.on && !c.closed;
+  const rules = Object.values(CAVE_RETOS).map(r => `<p class="cave-rule" style="--pc:${ATTR_COLOR[r.attr]}"><b>${r.name}</b>${r.rule}</p>`).join('');
+  const see = '<button class="btn ghost block" style="margin-top:10px" data-cv="plan">Ver y cambiar el plan</button>';
+  const body = c.closed ? `<p>Terminada: <b>${ds.filter(caveFull).length} de ${ds.length} días completos</b>.</p>${caveStrip('', 'plan')}<button class="btn block" data-cv="again">Preparar otra</button>`
+    : live ? `<p>${t < c.start ? `Activada. Empieza el ${dayMonth(c.start)}.` : `En marcha hasta el ${dayMonth(c.end)}. La tienes en Misiones.`}</p>${caveStrip('', 'plan')}${see}<button class="btn ghost block" style="margin-top:10px" data-cv="off">Quitarla</button>`
+    : `<p>${c.jan ? `Preparada del 1 al 7 de enero.${caveReady() ? '' : ' El 1 de enero, después de empezar de cero, el botón para activarla estará aquí y en Misiones.'}` : 'Elige qué día empieza y repasa el plan.'}</p>
+      ${c.jan ? '' : `<label class="f" for="cv-start">Primer día</label><input class="input" id="cv-start" type="date" min="${t}" value="${c.start}" style="margin-bottom:12px">`}
+      ${caveStrip('', 'plan')}${caveReady() ? '<button class="btn block" style="margin-top:12px" data-cv="activate">▲ Activar</button>' : ''}${see}`;
+  return `<div class="panel cave"><p class="sys-title">Siete días a tope</p>
+    <p class="muted" style="margin-top:0">Comer, dormir, entrenar, estudiar y trabajar. Mientras dura, un plan por horas ocupa el sitio de tus misiones y no salen misiones sorpresa.</p>${body}</div>
+    <div class="panel"><p class="sys-title">Los cinco retos</p>${rules}</div>`;
 }
 /** El plan de un día, con las reglas de los retos. Los días pasados solo se consultan. */
 function caveModal(d) {
-  const c = S.cave;
-  d ||= inCave(today()) ? today() : c.start;
+  const c = caveKit();
+  d ||= caveRuns(today()) ? today() : c.start;
   ui.caveDay = d;
-  const edit = d >= today();
+  const edit = d >= today() && !c.closed;
   const rows = caveTasks(d).map(x => {
     const body = `<span class="cave-t">${esc(x.t)}</span><span class="grow"><b>${esc(x.name)}</b>${x.r ? `<small>${CAVE_RETOS[x.r].name}</small>` : ''}</span>`;
     return edit ? `<button class="cave-edit" style="--pc:${caveColor(x.r)}" data-cv="edit" data-k="${x.k}">${body}<span class="muted" aria-hidden="true">✎</span></button>`
@@ -194,7 +245,7 @@ function caveModal(d) {
     ${edit ? '<button class="btn ghost block" style="margin-top:12px" data-cv="edit" data-k="">＋ Añadir tarea</button>' : ''}
     <details class="path-more"><summary>Los cinco retos</summary>${Object.values(CAVE_RETOS).map(r => `<p class="cave-rule" style="--pc:${ATTR_COLOR[r.attr]}"><b>${r.name}</b>${r.rule}</p>`).join('')}
       <p class="muted small">Un reto se completa al marcar todas sus tareas del día. Cada día completo quita ${CAVE_HIT} de vida a El Cuarenta. Las líneas sin casilla son solo horario.</p></details>
-    <button class="link-btn" data-cv="off">Quitar la ${CAVE_NAME}</button></div>`);
+    ${c.on && !c.closed ? `<button class="link-btn" data-cv="off">Quitar la ${CAVE_NAME}</button>` : ''}</div>`);
 }
 function caveTaskModal(k) {
   const d = ui.caveDay, x = caveTasks(d).find(y => y.k === k) || { k: '', t: '', name: '', r: 'palabra' };
@@ -221,17 +272,18 @@ function saveCaveTask(k) {
   afterCaveEdit('Plan guardado');
 }
 function afterCaveEdit(msg) {
-  if (inCave(today())) syncCave(today());
+  if (caveRuns(today())) syncCave(today());
   save(); render(); caveModal(ui.caveDay); toast(msg);
 }
-/** Quitarla: antes de empezar desaparece; a mitad, los días hechos se quedan y hoy vuelven las misiones de siempre. */
+/** Quitarla: el primer día vuelve al Kit como estaba; a mitad, los días hechos se quedan y hoy vuelven las misiones de siempre. */
 function dropCave() {
   const c = S.cave, t = today();
-  for (const h of S.habits.filter(x => x.cave)) if (S.log[t]?.done?.[h.id]) setHabitDone(h, false, t);
+  const mine = S.habits.filter(h => h.cave && h.archivedAt > c.start);
+  for (const h of mine) if (S.log[t]?.done?.[h.id]) setHabitDone(h, false, t);
   if (c.full[t]) { delete c.full[t]; S.stats.caveDays = Math.max(0, S.stats.caveDays - 1); }
-  if (t <= c.start) { c.on = false; S.habits = S.habits.filter(h => !h.cave); }
-  else { c.end = addDays(t, -1); c.closed = true; for (const h of S.habits) if (h.cave) h.archivedAt = t; }
-  processDays(); render(); toast(`${CAVE_NAME} quitada`);
+  if (t <= c.start) { c.on = false; c.ticks = {}; S.habits = S.habits.filter(h => !mine.includes(h)); }
+  else { c.end = addDays(t, -1); c.closed = true; for (const h of mine) h.archivedAt = t; }
+  processDays(); render(); toast('Quitada. Sigue guardada en Kit');
 }
 
 document.addEventListener('click', e => {
@@ -240,11 +292,17 @@ document.addEventListener('click', e => {
   const { k, d } = el.dataset;
   switch (el.dataset.cv) {
     case 'plan': caveModal(d); break;
-    case 'tick': if (inCave(today())) tickCave(k); break;
+    case 'tick': if (caveRuns(today())) tickCave(k); break;
     case 'edit': ui.caveName = caveTasks(ui.caveDay).find(x => x.k === k)?.name; caveTaskModal(k); break;
     case 'reto': el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === el)); break;
     case 'save': saveCaveTask(k); break;
     case 'del': for (const y of caveScope(k)) S.cave.plan[y] = S.cave.plan[y].filter(x => x.k !== k); afterCaveEdit('Tarea quitada'); break;
-    case 'off': closeModal(); confirmModal(`Quitar la ${CAVE_NAME}`, 'Vuelven tus misiones de siempre. Lo que ya hayas completado en días anteriores se queda.', dropCave, 'Quitar'); break;
+    case 'activate': activateCave(); break;
+    case 'again': S.cave = nextCave(S.cave); save(); render(); window.scrollTo(0, 0); break;
+    case 'off': closeModal(); confirmModal(`Quitar la ${CAVE_NAME}`, 'Vuelven tus misiones de siempre. Lo que ya hayas completado en días anteriores se queda. Podrás volver a activarla desde Kit.', dropCave, 'Quitar'); break;
   }
+});
+document.addEventListener('change', e => {
+  if (e.target.id !== 'cv-start' || !e.target.value) return;
+  moveCave(e.target.value < today() ? today() : e.target.value); save(); render();
 });

@@ -19,7 +19,7 @@ Winter, Spring, Summer y Autumn Arc se eligen en Sistema → Aspecto. Las fechas
 La fecha prevista (`START_PLAN`) y la lista de preparación están en `arranque.js`. Volver al día 1 archiva lo anterior (`ritual.js`, Temporadas).
 
 ## Semana Infernal
-`infernal.js`: del 1 al 7 de enero, un plan por horas (editable) y cinco retos diarios que sustituyen a las misiones y a las sorpresa. Cada tarea suma a un reto y cada reto es una misión con `h.cave`. Fecha y plan de partida, al principio del archivo.
+`infernal.js`: guardada en Kit y se activa a mano (la primera, del 1 al 7 de enero; después se puede repetir). Un plan por horas (editable) y cinco retos diarios que sustituyen a las misiones y a las sorpresa. Cada tarea suma a un reto y cada reto es una misión con `h.cave`. Fecha y plan de partida, al principio del archivo.
 
 ## Flexiones pica
 `pica.js` es el sendero que sube una repetición cada día (1 de enero = 1). También pinta «Desafíos activos» en Misiones.

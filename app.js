@@ -238,7 +238,6 @@ function migrate(st, backfill) {
   st.achievements ||= {};
   st.goals ||= [];
   migratePaths(st);
-  seedCave(st);
   return st;
 }
 function save() {
@@ -790,7 +789,7 @@ function renderMissions() {
         ${sp.rerolled ? '<span class="muted small">Ya cambiado</span>' : `<button class="btn sm ghost" data-act="reroll">↻ Cambiar (−${REROLL_COST} XP)</button>`}</div>`}</div>`;
   }
 
-  html += inCave(t) ? cavePanel(t) : routineBanner() + missionsPanel(t, L) + caveBanner();
+  html += caveRuns(t) ? cavePanel(t) : caveBanner() + routineBanner() + missionsPanel(t, L);
   html += activeChallenges();
   html += trainTodayPanel();
   html += quickRow();
@@ -1319,7 +1318,7 @@ const ACHIEVEMENTS = [
   { id: 'perfect10', icon: '✓', name: 'Diez de diez', desc: 'Consigue 10 días perfectos.', xp: 120, goal: 10, m: s => s.stats.perfectDays },
   { id: 'streak3', icon: '🔥', name: 'En racha', desc: 'Racha de 3 días.', xp: 40, goal: 3, m: s => s.bestStreak },
   { id: 'streak7', icon: '🔥', name: 'Semana de hierro', desc: 'Racha de 7 días.', xp: 80, goal: 7, m: s => s.bestStreak },
-  { id: 'cave7', icon: 'VII', name: 'Semana Infernal', desc: 'Completa los cinco retos los siete días.', xp: 300, goal: 7, m: s => s.stats.caveDays },
+  { id: 'cave7', icon: 'VII', name: 'Semana Infernal', desc: 'Completa siete días de Semana Infernal, con los cinco retos.', xp: 300, goal: 7, m: s => s.stats.caveDays },
   { id: 'streak21', icon: '🔥', name: 'Forja del hábito', desc: 'Racha de 21 días.', xp: 200, goal: 21, m: s => s.bestStreak },
   { id: 'streak66', icon: '🔥', name: 'Inquebrantable', desc: 'Racha de 66 días.', xp: 500, goal: 66, m: s => s.bestStreak },
   { id: 'hit1', icon: '⚔', name: 'Primer golpe', desc: 'Golpea a un jefe por primera vez.', xp: 20, goal: 1, m: s => s.stats.bossHits },
@@ -1645,16 +1644,17 @@ const TOOLS = [
   { k: 'journal', g: 2, name: 'Diario', desc: 'Cómo ha ido el día', icon: '✎', color: 'var(--rose)' },
   { k: 'face', g: 2, name: 'Un paso más', desc: 'Haz lo que evitas', icon: '»', color: 'var(--rose)' },
   { k: 'paths', g: 2, name: 'Senderos', desc: 'Retos de uno o más días', icon: PATH_ICONS.shugyo, color: 'var(--orange)' },
+  { k: 'cave', g: 2, name: 'Semana Infernal', desc: 'Siete días a tope', icon: '▲', color: 'var(--orange)' },
   { k: 'loot', g: 2, name: 'Botín', desc: 'Monedas por premios', icon: '⛁', color: 'var(--gold)' },
 ];
 const TOOL_GROUPS = ['Hacer', 'Calmarte', 'Crecer'];
 function renderTools() {
   const t = TOOLS.find(x => x.k === ui.tool);
   if (t) {
-    const body = { focus: focusSection, medit: meditSection, breath: breathSection, workout: trainSection, read: readSection, journal: journalSection, mentor: mentorSection, release: releaseSection, face: faceSection, paths: pathsSection, routine: routineSection, impulse: impulseSection, loot: lootSection }[t.k]();
+    const body = { focus: focusSection, medit: meditSection, breath: breathSection, workout: trainSection, read: readSection, journal: journalSection, mentor: mentorSection, release: releaseSection, face: faceSection, paths: pathsSection, routine: routineSection, impulse: impulseSection, loot: lootSection, cave: caveSection }[t.k]();
     return `<button class="btn ghost back" data-act="tool" data-t="">‹ Kit</button><h1 class="page-h"><span style="color:${t.color}">${t.icon}</span> ${t.name}</h1>${body}`;
   }
-  const live = { focus: S.focus && ['work', 'break', 'wait'].includes(S.focus.mode), medit: !!S.medit, workout: !!S.train?.active, face: !!S.mentor?.facing, paths: !!S.paths.active.length, routine: !!S.routineRun, impulse: !!S.impulse };
+  const live = { focus: S.focus && ['work', 'break', 'wait'].includes(S.focus.mode), medit: !!S.medit, workout: !!S.train?.active, face: !!S.mentor?.facing, paths: !!S.paths.active.length, routine: !!S.routineRun, impulse: !!S.impulse, cave: !!S.cave?.on && !S.cave.closed };
   return pageHead('KIT', 'Elige qué quieres hacer.') + TOOL_GROUPS.map((n, g) => `<h2 class="group-h">${n}</h2><div class="tools">${TOOLS.filter(x => x.g === g).map(x => `<button class="tool" data-act="tool" data-t="${x.k}" style="--tc:${x.color}"><span class="ticon">${x.icon}</span><span class="grow"><b>${x.name}</b><small>${live[x.k] ? '● En marcha' : x.desc}</small></span></button>`).join('')}</div>`).join('');
 }
 function tickTools() { tickMedit(); tickRoutine(); tickImpulse(); }
@@ -2765,7 +2765,7 @@ document.addEventListener('click', e => {
     case 'wallpaper': wallpaperModal(); break;
     case 'wp-share': shareWallpaper(); break;
     case 'import': document.getElementById('import-file').click(); break;
-    case 'reset': confirmModal('Borrar todo', 'Se eliminarán todos tus datos, hábitos, jefes y progreso. No se puede deshacer.', () => { [STORE_KEY, AUTO_KEY, BROKEN_KEY].forEach(k => localStorage.removeItem(k)); S = defaultState(); ui.ob = null; render(); }, 'Borrar'); break;
+    case 'reset': confirmModal('Borrar todo', 'Se eliminarán misiones, propósitos, entrenos, libros, diario, retos y copias automáticas. No se puede deshacer. Para volver al día 1 sin perder eso, cancela y usa «Empezar de cero».', () => { [STORE_KEY, AUTO_KEY, BROKEN_KEY].forEach(k => localStorage.removeItem(k)); S = defaultState(); ui.ob = null; render(); }, 'Borrar'); break;
     case 'ob-next': {
       obCapture();
       const o = ui.ob;
