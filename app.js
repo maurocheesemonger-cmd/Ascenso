@@ -1632,7 +1632,7 @@ function stopBreath(completed) {
 
 /* ======================= Herramientas ======================= */
 const TOOLS = [
-  { k: 'workout', g: 0, name: 'Entreno', desc: 'El plan de Miguel', icon: '⚔', color: 'var(--moss)' },
+  { k: 'workout', g: 0, name: 'Entreno', desc: 'El plan y los tuyos', icon: '⚔', color: 'var(--moss)' },
   { k: 'focus', g: 0, name: 'Foco', desc: 'Trabaja por bloques', icon: '◷', color: 'var(--orange)' },
   { k: 'read', g: 0, name: 'Lectura', desc: 'Apunta lo que lees', icon: '▤', color: 'var(--amber)' },
   { k: 'routine', g: 0, name: 'Rutinas', desc: 'Varios pasos seguidos', icon: '▶\uFE0E', color: 'var(--amber)' },

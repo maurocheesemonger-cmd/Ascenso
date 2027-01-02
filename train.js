@@ -417,10 +417,10 @@ function cueBlock(it) {
 }
 function trainSection() {
   const t = tr(), v = ui.trv || 'today';
-  const tabs = [['today', 'Hoy'], ['pillars', 'Pilares'], ['challenge', 'Reto'], ['guide', 'Guía'], ['hist', 'Historial']];
+  const tabs = [['today', 'Hoy'], ['mine', 'Míos'], ['pillars', 'Pilares'], ['challenge', 'Reto'], ['guide', 'Guía'], ['hist', 'Historial']];
   const nav = `<div class="tabs range-tabs tr-tabs">${tabs.map(([k, n]) => `<button class="tab ${v === k ? 'on' : ''}" data-tr="view" data-v="${k}">${n}</button>`).join('')}</div>`;
-  if (t.active) return activeView();
-  const body = { today: todayView, pillars: pillarsView, challenge: challengeView, guide: guideView, hist: histView }[v]();
+  if (t.active) return t.active.free ? freeActiveView() : activeView();
+  const body = { today: todayView, mine: freeView, pillars: pillarsView, challenge: challengeView, guide: guideView, hist: histView }[v]();
   return nav + body;
 }
 function staleBanner() {
@@ -432,7 +432,7 @@ function weekStrip() {
   const ws = tw(), t = tr();
   return `<div class="tr-week">${TR_DAYS.map(([, l], i) => {
     const d = addDays(ws, i);
-    const s = t.logs.filter(x => x.date === d).map(x => x.session).join(' ');
+    const s = t.logs.filter(x => x.date === d).map(logShort).join(' ');
     return `<div class="${d === today() ? 'cur' : ''} ${d > today() ? 'fut' : ''}"><small>${l}</small><b>${s || (d > today() ? '·' : '–')}</b><i class="${mobComplete(d) ? 'on' : ''}" title="Movilidad"></i></div>`;
   }).join('')}</div>`;
 }
@@ -472,14 +472,15 @@ function todayView() {
   const pick = ui.trPick || next;
   const pdef = sessionDef(pick);
   const doneToday = t.logs.filter(l => l.date === d);
-  html += `<div class="panel tr-next"><div class="row between"><p class="sys-title">${pick === next ? 'Te toca' : 'Elegida'}</p>${doneToday.length ? `<span class="xp-chip">Hoy: ${doneToday.map(l => l.session).join(', ')} ✓</span>` : ''}</div>
+  html += `<div class="panel tr-next"><div class="row between"><p class="sys-title">${pick === next ? 'Te toca' : 'Elegida'}</p>${doneToday.length ? `<span class="xp-chip">Hoy: ${doneToday.map(l => esc(logName(l))).join(', ')} ✓</span>` : ''}</div>
     <div class="tr-sid">${pick === 'R' ? '↺' : pick}</div><div class="goal-title" style="margin-top:0">${esc(pdef.name)}</div>
     ${!isWeekday(d) && pick !== 'R' ? '<p class="muted small">Fin de semana: normalmente movilidad + caminata (+ píldora del reto si hay hueco).</p>' : ''}
     ${pick === 'S5' ? '<p class="muted small">S5 es opcional. Si no te apetece, salta a S1 la semana que viene.</p>' : ''}
     <div class="tr-preview">${[...sessionItems(pdef, t.mode).main].map(it => `<div>› ${esc(it.name)}${it.emom ? ` <span class="muted">· ${it.emom.dur}′ EMOM</span>` : ''}</div>`).join('')}</div>
     <button class="btn block" style="margin-top:12px" data-tr="start" data-v="${pick}">▶ Empezar ${pick === 'R' ? 'día de vuelta' : pick}</button>
     <div class="chips" style="margin-top:10px">${(t.mode === 'return' ? ['R'] : TR_ORDER).map(s => `<button class="chip ${s === pick ? 'on' : ''}" data-tr="pick" data-v="${s}">${s === 'R' ? '↺' : s}</button>`).join('')}
-    ${next === 'S5' ? '<button class="chip" data-tr="skip-s5">Saltar S5</button>' : ''}</div></div>`;
+    ${next === 'S5' ? '<button class="chip" data-tr="skip-s5">Saltar S5</button>' : ''}</div>
+    <button class="btn ghost block" style="margin-top:12px" data-fr="open">＋ Hoy me apetece otro entreno</button></div>`;
   html += dailyExtras();
   return html;
 }
@@ -620,6 +621,7 @@ function guideView() {
 function histView() {
   const t = tr();
   const rows = t.logs.slice(0, 40).map(l => {
+    if (l.session === FREE_ID) return freeLogRow(l);
     const b = Object.values(l.items || {}).find(r => r.pillar === 'bench' && r.emom);
     const p = Object.values(l.items || {}).filter(r => r.pillar === 'pull' && r.emom).map(r => r.emom.total)[0];
     return `<div class="log-item"><b>${l.session === 'R' ? '↺' : l.session}</b> · ${fmtDate(l.date)} · ${l.minutes} min${b ? ` · banca ${b.emom.kg || '?'} kg ${b.emom.rate === 'hard' ? '✕' : '✓'}` : ''}${p != null ? ` · ${p} dominadas` : ''}${l.mode !== 'normal' ? ` · ${TR_MODES[l.mode].name}` : ''} <span class="muted">+${l.xp} XP</span></div>`;
@@ -667,15 +669,18 @@ function saveEdit(id) {
 function trainTodayPanel() {
   if (!S.startDate) return '';
   const t = tr(), d = today(), n = mobDone(d), next = nextSessionId();
-  const doneToday = t.logs.filter(l => l.date === d).map(l => l.session);
+  const logs = t.logs.filter(l => l.date === d);
+  const own = logs.filter(l => l.session === FREE_ID), doneToday = logs.filter(l => l.session !== FREE_ID).map(l => l.session);
   const pill = pillFor(d);
   const live = t.active;
   return `<div class="panel tr-mini"><div class="row between"><p class="sys-title">Entreno de hoy</p>${t.mode !== 'normal' ? `<span class="muted small">${TR_MODES[t.mode].icon} ${TR_MODES[t.mode].name}</span>` : ''}</div>
     <div class="tr-row ${mobComplete(d) ? 'done' : ''}" data-act="tool-go" data-t="workout"><span class="check">✓</span><div class="grow"><div class="m-name">Movilidad diaria</div><div class="m-meta">${mobComplete(d) ? 'Hecha' : `${n}/5 · obligatoria · 12 min`}</div></div><span class="xp-chip">+${TR_XP.mobility}</span></div>
-    ${live ? `<button class="btn block" data-act="tool-go" data-t="workout">● ${live.session} en curso · continuar</button>`
+    ${own.map(l => `<div class="tr-row done"><span class="check">✓</span><div class="grow"><div class="m-name">${esc(l.name)}</div><div class="m-meta">Entreno propio · ${l.minutes} min</div></div></div>`).join('')}
+    ${live ? `<button class="btn block" data-act="tool-go" data-t="workout">● ${live.free ? esc(live.name.trim() || 'Entreno propio') : live.session} en curso · continuar</button>`
       : doneToday.length ? `<div class="tr-row done"><span class="check">✓</span><div class="grow"><div class="m-name">${doneToday.join(' + ')} hecha</div><div class="m-meta">Siguiente: ${next === 'R' ? 'día de vuelta' : next}</div></div></div>`
       : isWeekday(d) || next === 'R' ? `<button class="btn block" data-act="tool-go" data-t="workout">▶ Te toca ${next === 'R' ? 'día de vuelta' : `${next} · ${esc(sessionDef(next).name)}`}</button>`
-      : `<p class="muted small" style="margin:6px 0 0">Fin de semana: movilidad + caminata${pill?.items?.length ? ' + píldora del reto si hay hueco' : ''}. La próxima sesión es ${next}.</p>`}</div>`;
+      : `<p class="muted small" style="margin:6px 0 0">Fin de semana: movilidad + caminata${pill?.items?.length ? ' + píldora del reto si hay hueco' : ''}. La próxima sesión es ${next}.</p>`}
+    ${live ? '' : '<button class="btn ghost block" data-fr="open">＋ Entreno propio</button>'}</div>`;
 }
 
 /* ======================= Eventos ======================= */

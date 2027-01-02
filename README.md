@@ -21,6 +21,9 @@ La fecha prevista (`START_PLAN`) y la lista de preparación están en `arranque.
 ## Semana Infernal
 `infernal.js`: guardada en Kit y se activa a mano (la primera, del 1 al 7 de enero; después se puede repetir). Un plan por horas (editable) y cinco retos diarios que sustituyen a las misiones y a las sorpresa. Cada tarea suma a un reto y cada reto es una misión con `h.cave`. Fecha y plan de partida, al principio del archivo.
 
+## Entrenos propios
+`libre.js`: entrenos montados desde cero en Kit › Entreno › Míos, en blanco o guardados para repetir. Se registran en el mismo historial, con sesión `L`, y no mueven el orden S1-S5 de Miguel.
+
 ## Flexiones pica
 `pica.js` es el sendero que sube una repetición cada día (1 de enero = 1). También pinta «Desafíos activos» en Misiones.
 

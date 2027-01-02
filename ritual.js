@@ -196,7 +196,7 @@ function openDay(d) {
     sp ? `<div class="rp-row"><span>⚡</span><span class="grow">${esc(sp.text)}</span><span class="muted small">${sp.done ? 'hecha' : sp.resolved ? 'fallida' : 'pendiente'}</span></div>` : '',
     ...pathsOfDay(d, sp?.path).map(x => `<div class="rp-row"><span>▲</span><span class="grow">${esc(x)}</span></div>`),
     L.penalty ? `<div class="rp-row"><span>⛓</span><span class="grow">${esc(L.penalty.text)}</span><span class="muted small">${L.penalty.done ? 'cumplido' : 'sin cumplir'}</span></div>` : '',
-    ...(S.train?.logs || []).filter(l => l.date === d).map(l => `<div class="rp-row"><span>⚔</span><span class="grow">Entreno ${esc(l.session)}</span><span class="muted small">${l.minutes} min</span></div>`),
+    ...(S.train?.logs || []).filter(l => l.date === d).map(l => `<div class="rp-row"><span>⚔</span><span class="grow">${l.session === FREE_ID ? esc(l.name) : `Entreno ${esc(l.session)}`}</span><span class="muted small">${l.minutes} min</span></div>`),
     ...TIME_SOURCES.filter(s => s.k !== 'workoutMin' && L[s.k]).map(s => `<div class="rp-row"><span>◷</span><span class="grow">${s.name}</span><span class="muted small">${Math.round(L[s.k])} min</span></div>`),
   ].join('');
   const texts = [

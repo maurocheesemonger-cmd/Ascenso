@@ -1099,3 +1099,12 @@ button.cave-edit { cursor: pointer; }
 .cave-rule { margin: 10px 0; padding-left: 10px; border-left: 4px solid var(--pc); font-size: 14px; } .cave-rule b { display: block; }
 .cave-all { gap: 10px; min-height: 44px; margin-top: 12px; font-size: 15px; }
 .cave-banner { border-left-color: var(--orange); }
+
+/* Entrenos propios (libre.js) */
+.tr-item [data-fr=tick] { width: 44px; height: 44px; }
+.tr-item [data-fr-in] { min-height: 44px; }
+.fr-b { flex: none; min-width: 44px; min-height: 44px; }
+.fr-in { flex: 1; min-width: 0; position: relative; }
+.tr-item .fr-in .input { width: 100%; min-height: 44px; padding-right: 42px; }
+.fr-in span { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-family: var(--mono); font-size: 12px; color: var(--muted); pointer-events: none; }
+.fr-log summary { cursor: pointer; padding: 12px 0; }
